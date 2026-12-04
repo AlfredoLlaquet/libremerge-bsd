@@ -1247,6 +1247,7 @@ void MainWindow::openTableComparison(const QStringList &paths)
 	const int index = m_tabs->addTab(view, view->tabTitle());
 	m_tabs->setTabToolTip(index, view->paths().join(QStringLiteral("\n")));
 	m_tabs->setCurrentIndex(index);
+	view->focusActivePane();
 	connect(view, &TableCompareView::modifiedChanged, this,
 		[view, refreshTab](bool) { refreshTab(view); });
 	connect(view, &TableCompareView::pathsChanged, this,
@@ -1299,6 +1300,7 @@ void MainWindow::openImageComparison(const QStringList &paths,
 	const int index = m_tabs->addTab(view, view->tabTitle());
 	m_tabs->setTabToolTip(index, view->paths().join(QStringLiteral("\n")));
 	m_tabs->setCurrentIndex(index);
+	view->focusActivePane();
 	connect(view, &ImageCompareView::modifiedChanged, this,
 		[view, refreshTab](bool) { refreshTab(view); });
 	connect(view, &ImageCompareView::pathsChanged, this,
@@ -1378,6 +1380,7 @@ void MainWindow::attachFileView(FileCompareView *view)
 	const int index = m_tabs->addTab(view, view->tabTitle());
 	m_tabs->setTabToolTip(index, view->paths().join(QStringLiteral("\n")));
 	m_tabs->setCurrentIndex(index);
+	view->focusActivePane();
 	connect(view, &FileCompareView::modifiedChanged, this,
 		[view, refreshTab](bool) { refreshTab(view); });
 	connect(view, &FileCompareView::pathsChanged, this,
@@ -2257,7 +2260,9 @@ void MainWindow::showOptions()
 	const bool accepted = dialog.exec() == QDialog::Accepted;
 	// the auto-reload mode decides what is watched
 	updateFileWatches();
-	if (accepted)
+	// options imported, or saved by an export, are in effect even when
+	// Cancel closed the dialog
+	if (accepted || dialog.optionsWritten())
 	{
 		// CMainFrame::OnOptions: the parsers in the highlight mode's order,
 		// the default codepage, the word break characters, then every

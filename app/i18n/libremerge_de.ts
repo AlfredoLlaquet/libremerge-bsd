@@ -411,18 +411,15 @@
     </message>
     <message>
         <source>Plain Text</source>
-        <translatorcomment>WinMerge&apos;s catalog leaves this text in English: translated for LibreMerge.</translatorcomment>
-        <translation>Normaler Text</translation>
+        <translation>Nur Text</translation>
     </message>
     <message>
         <source>Auto Syntax</source>
-        <translatorcomment>WinMerge&apos;s catalog leaves this text in English: translated for LibreMerge.</translatorcomment>
-        <translation>Automatische Syntax</translation>
+        <translation>Automatische Syntaxerkennung</translation>
     </message>
     <message>
         <source>Apply to this pane only</source>
-        <translatorcomment>WinMerge&apos;s catalog leaves this text in English: translated for LibreMerge.</translatorcomment>
-        <translation>Nur auf diesen Bereich anwenden</translation>
+        <translation>Nur auf diesen Fensterbereich anwenden</translation>
     </message>
     <message>
         <source>No differences found to select</source>
@@ -479,11 +476,6 @@ Bitte deaktivieren Sie den Anzeigefilter oder passen Sie die Filtereinstellungen
         <source>save canceled</source>
         <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
         <translation>Speichern abgebrochen</translation>
-    </message>
-    <message>
-        <source>could not create the backup file %1</source>
-        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
-        <translation>Die Sicherungsdatei %1 konnte nicht erstellt werden</translation>
     </message>
     <message>
         <source>cannot write %1</source>
@@ -1870,6 +1862,10 @@ Patches sind nicht betroffen.</translation>
             <numerusform>%n Objekte konnten nicht kopiert werden.</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Error backing up file</source>
+        <translation>Fehler beim Erstellen einer Sicherheitskopie</translation>
+    </message>
     <message numerus="yes">
         <source>Move %n item(s) to the Trash?</source>
         <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
@@ -2099,11 +2095,6 @@ Patches sind nicht betroffen.</translation>
         <source>save canceled</source>
         <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
         <translation>Speichern abgebrochen</translation>
-    </message>
-    <message>
-        <source>could not create the backup file %1</source>
-        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
-        <translation>Die Sicherungsdatei %1 konnte nicht erstellt werden</translation>
     </message>
     <message>
         <source>cannot write %1</source>
@@ -3956,6 +3947,16 @@ aktualisiert, seit LibreMerge sie das letzte Mal geprüft hat.
 Möchten Sie die Datei neu laden?</translation>
     </message>
     <message>
+        <source>Unable to backup original file:
+%1
+
+Continue anyway?</source>
+        <translation>Sicherheitskopie kann nicht erstellt werden:
+%1
+
+Dennoch fortfahren?</translation>
+    </message>
+    <message>
         <source>Another application updated
 %1
 since LibreMerge loaded it.
@@ -4658,6 +4659,30 @@ Bitte benutzen Sie Werte von 1 - %1.</translation>
         <translation>Konnte die Einstellungen nicht aus der Datei importieren.</translation>
     </message>
     <message>
+        <source>Import...</source>
+        <translation>Importieren...</translation>
+    </message>
+    <message>
+        <source>Export...</source>
+        <translation>Exportieren...</translation>
+    </message>
+    <message>
+        <source>Select file for import</source>
+        <translation>Datei zum Importieren auswählen</translation>
+    </message>
+    <message>
+        <source>Options imported from file.</source>
+        <translation>Einstellungen aus der Datei importiert.</translation>
+    </message>
+    <message>
+        <source>Options exported to file.</source>
+        <translation>Einstellungen in die Datei exportiert.</translation>
+    </message>
+    <message>
+        <source>Failed to write options to file.</source>
+        <translation>Konnte die Einstellungen nicht in die Datei exportieren.</translation>
+    </message>
+    <message>
         <source>Select file for export</source>
         <translation>Datei zum Exportieren auswählen</translation>
     </message>
@@ -5151,14 +5176,40 @@ $linenum: Zeilennummer der aktuellen Cursorposition</translation>
         <translation>Sicherungsdateien erzeugen beim:</translation>
     </message>
     <message>
-        <source>File compare</source>
-        <translatorcomment>After WinMerge&apos;s &quot;Fil&amp;e compare&quot;.</translatorcomment>
-        <translation>Dateivergleich</translation>
+        <source>&amp;Folder compare</source>
+        <translation>&amp;Ordnervergleich</translation>
     </message>
     <message>
-        <source>The backup is written next to the original file, with the .bak extension.</source>
-        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
-        <translation>Die Sicherungsdatei wird neben der Originaldatei mit der Erweiterung .bak gespeichert.</translation>
+        <source>Fil&amp;e compare</source>
+        <translation>&amp;Dateivergleich</translation>
+    </message>
+    <message>
+        <source>Create backup files in:</source>
+        <translation>Sicherungsdateien erzeugen im:</translation>
+    </message>
+    <message>
+        <source>&amp;Original file&apos;s folder</source>
+        <translation>Ordner der &amp;ursprünglichen Datei</translation>
+    </message>
+    <message>
+        <source>&amp;Global backup folder:</source>
+        <translation>&amp;Globalen Sicherungsordner:</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>&amp;Suchen...</translation>
+    </message>
+    <message>
+        <source>Backup filename:</source>
+        <translation>Sicherungsdateiname:</translation>
+    </message>
+    <message>
+        <source>&amp;Append .bak extension</source>
+        <translation>&amp;Erweiterung .bak anhängen</translation>
+    </message>
+    <message>
+        <source>A&amp;ppend timestamp</source>
+        <translation>&amp;Zeitstempel anhängen</translation>
     </message>
     <message>
         <source>Default Codepage</source>
@@ -5793,11 +5844,6 @@ Bitte deaktivieren Sie den Anzeigefilter oder passen Sie die Filtereinstellungen
         <source>save canceled</source>
         <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
         <translation>Speichern abgebrochen</translation>
-    </message>
-    <message>
-        <source>could not create the backup file %1</source>
-        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
-        <translation>Die Sicherungsdatei %1 konnte nicht erstellt werden</translation>
     </message>
     <message>
         <source>cannot write %1</source>

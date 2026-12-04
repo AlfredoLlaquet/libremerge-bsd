@@ -49,6 +49,7 @@
 #include <QToolBar>
 #include <QPushButton>
 #include <QScrollBar>
+#include <QStringListModel>
 #include <QTableView>
 #include <QTabWidget>
 #include <QTreeWidget>
@@ -87,6 +88,8 @@
 #include "TableCompareView.h"
 #include "TableFiles.h"
 #include "WildcardDropList.h"
+#include "OptionsEditorSyntax.h"
+#include "OptionsFile.h"
 #include "Settings.h"
 #include "ImageCompareView.h"
 #include "ImageFormats.h"
@@ -132,6 +135,9 @@
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusVariant>
+#endif
+#ifdef LM_SYSTEM_PDF_PLUGIN
+#include "SystemPdfPlugin.h"
 #endif
 #ifdef Q_OS_MACOS
 #include "MacServices.h"
@@ -425,7 +431,7 @@ int main(int argc, char *argv[])
 	QApplication app(argc, argv);
 	QGuiApplication::setDesktopFileName(QStringLiteral("libremerge"));
 	QApplication::setApplicationName(QStringLiteral("LibreMerge"));
-	QApplication::setApplicationVersion(QStringLiteral("1.6.0"));
+	QApplication::setApplicationVersion(QStringLiteral("1.7.0"));
 	QApplication::setOrganizationName(QStringLiteral("LibreMerge"));
 	// selftests run on settings of their own, emptied first: they neither
 	// depend on the user's options nor change them
@@ -504,6 +510,11 @@ int main(int argc, char *argv[])
 		~TempFolderCleanup() { lm::cleanupTempPath(); }
 	} tempFolderCleanup;
 	lm::SetImageCompareHook(&compareImageFiles);
+#ifdef LM_SYSTEM_PDF_PLUGIN
+	// PDF files through the distribution's Qt PDF image plugin, where the
+	// Qt running here has none (the AppImage's)
+	lm::useSystemPdfImagePlugin();
+#endif
 	// the line expressions of a prediffer read a file as a table by the
 	// Compare > Table options, as upstream's MakeTablePropertiesByFileName
 	lm::SetTablePropertiesHook(&lm::engineTablePropertiesByFileName);
@@ -632,6 +643,12 @@ int main(int argc, char *argv[])
 	QCommandLineOption selftestTrashPortalOpt(QStringLiteral("selftest-trash-portal"),
 		QStringLiteral("Move files and folders to the Trash through the XDG Trash portal, as in a Flatpak sandbox (for testing)"));
 	parser.addOption(selftestTrashPortalOpt);
+	QCommandLineOption selftestBackupOpt(QStringLiteral("selftest-backup"),
+		QStringLiteral("Exercise Options > Backup Files: where a backup goes, its name, the question when one fails, and the backups of a save and of a folder copy (for testing)"));
+	parser.addOption(selftestBackupOpt);
+	QCommandLineOption selftestOptionsFileOpt(QStringLiteral("selftest-options-file"),
+		QStringLiteral("Exercise the Import and Export buttons of the Options: a file with every option, read back and from WinMerge (for testing)"));
+	parser.addOption(selftestOptionsFileOpt);
 	QCommandLineOption selftestEolOpt(QStringLiteral("selftest-eol"),
 		QStringLiteral("Exercise the line endings: files of mixed endings kept, real endings compared and the question about files that end their lines otherwise (for testing)"));
 	parser.addOption(selftestEolOpt);
@@ -1917,7 +1934,7 @@ int main(int argc, char *argv[])
 	if (parser.isSet(selftestOptionsOpt))
 	{
 		// WinMerge's Preferences layout: the page tree, a category opening
-		// its first page with the path in the title, the backup switch on
+		// its first page with the path in the title, the backup switches on
 		// Backup Files, the highlighting on Editor > General, Codepage
 		// last, and Defaults resetting the current page only.
 		// Nothing is saved: the dialog is never accepted.
@@ -1965,18 +1982,22 @@ int main(int argc, char *argv[])
 		const auto boxes = [&dialog](OptionsDialog::Page page) {
 			return dialog.pageForTest(page)->findChildren<QCheckBox *>();
 		};
+		// Backup Files: PropBackups' four boxes
+		QCheckBox *backupFile = dialog.pageForTest(OptionsDialog::BackupPage)
+			->findChild<QCheckBox *>(QStringLiteral("backupFileCompare"));
 		ok = ok && boxes(OptionsDialog::GeneralPage).size() == 7
-			&& boxes(OptionsDialog::BackupPage).size() == 1;
+			&& boxes(OptionsDialog::BackupPage).size() == 4 && backupFile != nullptr;
 
 		// Defaults on another page leaves General alone
 		for (QCheckBox *box : boxes(OptionsDialog::GeneralPage))
 			box->setChecked(true);
-		boxes(OptionsDialog::BackupPage).first()->setChecked(false);
+		if (backupFile != nullptr)
+			backupFile->setChecked(false);
 		dialog.selectCategoryForTest(2); // Compare > General
 		dialog.restoreDefaultsForTest();
 		for (QCheckBox *box : boxes(OptionsDialog::GeneralPage))
 			ok = ok && box->isChecked();
-		ok = ok && !boxes(OptionsDialog::BackupPage).first()->isChecked();
+		ok = ok && backupFile != nullptr && !backupFile->isChecked();
 		dialog.selectCategoryForTest(0); // General
 		dialog.restoreDefaultsForTest();
 		// WinMerge's defaults: all off but "Automatically verify paths"
@@ -1986,7 +2007,7 @@ int main(int argc, char *argv[])
 			ok = ok && box->isChecked() == (box->text() == verifyPaths);
 		dialog.selectCategoryForTest(23); // Backup Files
 		dialog.restoreDefaultsForTest();
-		ok = ok && boxes(OptionsDialog::BackupPage).first()->isChecked();
+		ok = ok && backupFile != nullptr && backupFile->isChecked();
 
 		// Editor > General: "Highlight syntax" on, "Built-in first" by default
 		{
@@ -3171,10 +3192,11 @@ int main(int argc, char *argv[])
 			dialog.resetMessageBoxesForTest();
 			// WinMerge's order: the folder window's question about a folder
 			// on one side (IDS_CREATE_PAIR_FOLDER), the four answers kept
-			// since 0.9.x, the question about files whose lines end
-			// otherwise (IDS_SUGGEST_IGNOREEOL) and the one before Copy All
-			// (IDS_CONFIRM_COPY_ALL_DIFFS)
-			check(rows.size() == lm::hideableMessages().size() && rows.size() == 7
+			// since 0.9.x, the one after a failed backup
+			// (IDS_BACKUP_FAILED_PROMPT), the question about files whose
+			// lines end otherwise (IDS_SUGGEST_IGNOREEOL) and the one before
+			// Copy All (IDS_CONFIRM_COPY_ALL_DIFFS)
+			check(rows.size() == lm::hideableMessages().size() && rows.size() == 8
 				&& same == 1 && !rows.at(same).second && saved
 				&& !lm::messageHidden(QStringLiteral("FilesSame"))
 				&& !dialog.messageBoxesForTest().at(same).second,
@@ -3721,7 +3743,7 @@ int main(int argc, char *argv[])
 			// the one list LibreMerge kept up to 0.9.7
 			QSettings().setValue(QStringLiteral("LineFilters/List"),
 				QStringList{ QStringLiteral("1\t^one"), QStringLiteral("0\ttwo") });
-			lm::reloadFiltersForTest();
+			lm::reloadFilters();
 			lm::copyLineFilters(&lines);
 			const QSettings settings;
 			check(lm::lineFiltersEnabled() && lines.GetCount() == 2
@@ -9907,6 +9929,15 @@ int main(int argc, char *argv[])
 						&& view.syntaxLabelForTest(0) == SyntaxHighlighter::typeName(LangServices::SRC_C)
 						&& view.diffCount() == 0,
 					"a .xyz file opens as C/C++, its comments told apart");
+				// WinMerge's COBOL (#3787)
+				FileCompareView cobol;
+				if (!cobol.compare({ write("left.cbl", "MOVE A TO B.\n*> one\nSTOP RUN.\n"),
+						write("right.cbl", "MOVE A TO B.\n*> two\nSTOP RUN.\n") }, &error))
+					return 2;
+				check(cobol.syntaxType(0) == LangServices::SRC_COBOL
+						&& cobol.syntaxLabelForTest(0) == QStringLiteral("COBOL")
+						&& cobol.diffCount() == 0,
+					"a .cbl file opens as COBOL, its comments told apart");
 				mgr->Set(OPT_CMP_FILTER_COMMENTLINES, comments);
 			}
 
@@ -14278,6 +14309,50 @@ int main(int argc, char *argv[])
 					&& rescans == 1 && view.diffCount() == 1
 					&& NewComparisonView::savedHistory().value(0) == third,
 				"text: the files open again, the new one in its pane, the other caption kept, into the recent paths");
+
+			// a pasted path opens the list of completions, and the keys
+			// then come from the completer, which goes on after them: it
+			// must still be there (issue #28). The list has that path
+			// alone here: the file system is read in another thread, and
+			// older versions of Qt do not read a pasted path's folder
+			// (QTBUG-148220)
+			const auto pasteForList = [](FilepathEdit *bar, const QString &path) {
+				QCompleter *completer = bar->completer();
+				completer->setModel(new QStringListModel(QStringList{ path }, completer));
+				QGuiApplication::clipboard()->setText(path);
+				QKeyEvent paste(QEvent::KeyPress, Qt::Key_V, Qt::ControlModifier);
+				QApplication::sendEvent(bar, &paste);
+				return completer->popup()->isVisible() && bar->text() == path;
+			};
+			// the line the load above goes to first: it takes the focus
+			QApplication::processEvents();
+			editPath->trigger();
+			QPointer<QCompleter> completer = bar0->completer();
+			check(completer != nullptr && pasteForList(bar0, left),
+				"text: a pasted path opens the list of completions");
+			if (completer == nullptr)
+				return 1;
+			press(completer->popup(), Qt::Key_Escape);
+			const bool keptOnEsc = completer != nullptr;
+			QApplication::processEvents();
+			QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+			check(keptOnEsc && completer == nullptr && !bar0->isEditing()
+					&& bar0->completer() == nullptr && view.paths().at(0) == third,
+				"text: Esc with the list open leaves the path, the completer deleted only afterwards");
+			editPath->trigger();
+			completer = bar0->completer();
+			check(completer != nullptr && pasteForList(bar0, left),
+				"text: the list opens again for the next path");
+			if (completer == nullptr)
+				return 1;
+			press(completer->popup(), Qt::Key_Return);
+			const bool keptOnEnter = completer != nullptr;
+			QApplication::processEvents();
+			QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+			check(keptOnEnter && completer == nullptr && !bar0->isEditing()
+					&& bar0->completer() == nullptr && view.paths().at(0) == left
+					&& bar0->originalText() == left,
+				"text: Enter with the list open loads the file, the completer deleted only afterwards");
 		}
 
 		// --- the table comparison ---
@@ -14375,6 +14450,67 @@ int main(int argc, char *argv[])
 					&& view.diffCount() > 0,
 				"image: Open Clipboard opens the clipboard's image as a PNG file, and nothing without one");
 			FilepathEdit::setMenuPresenterForTest(nullptr);
+		}
+
+		// --- in the window ---
+		{
+			// upstream's MoveOnLoad activates a pane of what it opens, and
+			// Ctrl+L, as the comparison's other keys, needs the focus in
+			// there (issue #28)
+			const auto file = [&dir](const char *name) { return dir.filePath(QLatin1String(name)); };
+			write(file("left.bin"), QByteArray("left\0bytes", 10));
+			write(file("right.bin"), QByteArray("right\0bytes", 11));
+			write(file("one.txt"), "one\n");
+			write(file("two.txt"), "two\n");
+			write(file("one.csv"), "id,name\n1,apple\n");
+			write(file("two.csv"), "id,name\n1,cherry\n");
+			struct Opening
+			{
+				const char *what;
+				std::function<void(MainWindow &)> open;
+			};
+			const QList<Opening> openings{
+				{ "an empty comparison", [](MainWindow &window) { window.openBlankComparison(); } },
+				{ "a text comparison", [&file](MainWindow &window) {
+					window.openFileComparison(file("one.txt"), file("two.txt")); } },
+				{ "a table comparison", [&file](MainWindow &window) {
+					window.openTableComparison(file("one.csv"), file("two.csv")); } },
+				{ "an image comparison", [&file](MainWindow &window) {
+					window.openImageComparison({ file("left.png"), file("right.png") }); } },
+				{ "a binary comparison", [&file](MainWindow &window) {
+					window.openHexComparison({ file("left.bin"), file("right.bin") }); } },
+			};
+			const auto firstPane = [](QWidget *page) -> QWidget * {
+				if (auto *text = qobject_cast<FileCompareView *>(page))
+					return text->paneForTest(0);
+				if (auto *table = qobject_cast<TableCompareView *>(page))
+					return table->tableForTest(0);
+				if (auto *image = qobject_cast<ImageCompareView *>(page))
+					return image->paneForTest(0);
+				if (auto *hex = qobject_cast<HexCompareView *>(page))
+					return hex->paneForTest(0);
+				return nullptr;
+			};
+			for (const bool fromSelector : { false, true })
+				for (const Opening &opening : openings)
+				{
+					MainWindow window;
+					window.resize(900, 600);
+					window.show();
+					if (fromSelector)
+						window.openSelector();
+					QApplication::processEvents();
+					opening.open(window);
+					QApplication::processEvents();
+					auto *tabs = window.findChild<QTabWidget *>();
+					QWidget *pane = firstPane(tabs != nullptr ? tabs->currentWidget() : nullptr);
+					QWidget *focused = window.focusWidget();
+					const QByteArray what = QByteArray(opening.what)
+						+ (fromSelector ? " opened from the selection" : " opened")
+						+ ": the focus in its first pane";
+					printf("  focus: %s\n", focused != nullptr ? focused->metaObject()->className() : "none");
+					check(pane != nullptr && focused == pane, what.constData());
+				}
 		}
 
 		NewComparisonView::clearSavedHistory();
@@ -14550,6 +14686,40 @@ int main(int argc, char *argv[])
 		check(!bar->isEditing() && bar->originalText() == QStringLiteral("* Version A")
 				&& view.tabTitle().startsWith(QStringLiteral("Version A")),
 			"Enter takes the new caption, for the bar and the tab");
+
+		// the copies go by the path, whatever caption is shown (WinMerge
+		// #3791 and #3795)
+		const auto copied = [&](FilepathEdit *from, const QString &item) {
+			QGuiApplication::clipboard()->clear();
+			pick = item;
+			from->showMenu(QPoint());
+			pick.clear();
+			return QGuiApplication::clipboard()->text();
+		};
+		const QString copyPath = FilepathEdit::tr("&Copy Full Path");
+		const QString copyFilename = FilepathEdit::tr("Copy &Filename");
+		check(copied(bar, copyPath) == left && copied(bar, copyFilename) == QStringLiteral("left.bin"),
+			"with a caption, the copies are still the path's");
+		{
+			FilepathEdit other;
+			other.setRecentItemsProvider([]() { return QStringList(); });
+			other.setOriginalText(QStringLiteral("* Before/"));
+			other.setPath(QStringLiteral("/one\\two/three\\four.txt"));
+			const QString name = copied(&other, copyFilename);
+			check(enabled.at(2) && name == QStringLiteral("three\\four.txt")
+					&& copied(&other, copyPath) == QStringLiteral("/one\\two/three\\four.txt"),
+				"a caption that ends in a slash leaves Copy Filename on; a backslash is part of the name");
+			other.setPath(QStringLiteral("/one/two/"));
+			other.setOriginalText(QStringLiteral("Before"));
+			copied(&other, QString());
+			check(!enabled.at(2), "a folder's path turns Copy Filename off, whatever the caption");
+			// with no path, as an untitled pane, the text shown
+			other.setPath(QString());
+			other.setOriginalText(QStringLiteral("* Untitled"));
+			check(copied(&other, copyPath) == QStringLiteral("Untitled"), "with no path, the text shown");
+			other.setOriginalText(QString());
+			check(copied(&other, copyPath).isEmpty(), "with no text either, nothing");
+		}
 
 		// --- the path, edited in the bar (Ctrl+L or Alt+D) ---
 		QAction *editPathAction = nullptr;
@@ -16033,6 +16203,14 @@ int main(int argc, char *argv[])
 				"the scaling is kept for the next comparison");
 			again.setVectorImageZoomRatio(1.0f);
 		}
+#ifdef LM_SYSTEM_PDF_PLUGIN
+		// a Qt with no PDF plugin of its own (the AppImage's) takes the
+		// distribution's, where it is installed and loads; the CI and the
+		// AppImage's build look for this line
+		if (!lm::systemPdfImagePlugin().isEmpty())
+			printf("PDF: through the distribution's image plugin, %s\n",
+				qPrintable(lm::systemPdfImagePlugin()));
+#endif
 		// a PDF's pages are the image's, where Qt reads PDF
 		if (QImageReader::supportedImageFormats().contains("pdf"))
 		{
@@ -17862,6 +18040,27 @@ int main(int argc, char *argv[])
 				"Unicode: UTF-16 saved as UTF-16, emoji too");
 		}
 
+		// a declared encoding that does not fit the bytes is not taken
+		// (WinMerge #3800): such a file read as UTF-16, all its text wrong
+		const QByteArray xmlBytes = "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n<a>caf\xc3\xa9</a>\n";
+		const QByteArray htmlBytes = "<html><head><meta http-equiv=\"Content-Type\" "
+			"content=\"text/html; charset=utf-16\"></head>\n<body>caf\xc3\xa9</body></html>\n";
+		for (const auto &[name, bytes] : { std::pair(QStringLiteral("declared.xml"), xmlBytes),
+				std::pair(QStringLiteral("declared.html"), htmlBytes) })
+		{
+			const QString declared = dir.filePath(name);
+			write(declared, bytes);
+			FileCompareView view;
+			if (!view.compare(declared, utf8Wide, &error))
+				return 2;
+			const bool read8 = view.realLinesForTest(0).join(QLatin1Char('\n'))
+					.startsWith(QString::fromUtf8(bytes).trimmed())
+				&& view.encodingTextForTest(0).startsWith(QStringLiteral("UTF-8"));
+			view.typeAtForTest(0, 0, QStringLiteral("x"));
+			check(read8 && view.saveSideAt(0, &error) && read(declared) == "x" + bytes,
+				qPrintable(QStringLiteral("%1: UTF-8 that declares UTF-16 reads and saves as UTF-8").arg(name)));
+		}
+
 		// -cp: the default codepage for the run, the comparison exiting 0
 		// with it (the codepage difference ignored) and 1 without it
 		using Cmd = lm::CommandLine;
@@ -18197,7 +18396,7 @@ int main(int argc, char *argv[])
 			printf("  encodings: %s | %s\n", qPrintable(view.encodingTextForTest(0)),
 				qPrintable(view.encodingTextForTest(1)));
 			check(view.encodingTextForTest(0).startsWith(QStringLiteral("UTF-8 BOM"))
-					&& view.encodingTextForTest(1).startsWith(QStringLiteral("ISO-10646-UCS-2 BOM")),
+					&& view.encodingTextForTest(1).startsWith(QStringLiteral("UTF-16LE BOM")),
 				"status bar: the encodings as the engine's table names them");
 		}
 		write(right, "a\nx\n");
@@ -18561,6 +18760,644 @@ int main(int argc, char *argv[])
 		printf("trash portal: skipped, no portal on this platform\n");
 		return 0;
 #endif
+	}
+
+	if (parser.isSet(selftestOptionsFileOpt))
+	{
+		// CPreferencesDlg's OnExportButton and OnImportButton: every option
+		// in a file by WinMerge's names, the ones LibreMerge keeps itself
+		// too, read back into settings that start anew, and from a file as
+		// WinMerge writes it
+		bool ok = true;
+		const auto check = [&ok](bool condition, const char *what)
+		{
+			printf("%-66s %s\n", what, condition ? "ok" : "FAILED");
+			ok = ok && condition;
+		};
+		QTemporaryDir dir;
+		if (!dir.isValid())
+			return 2;
+		const auto write = [](const QString &path, const QByteArray &bytes) {
+			QFile f(path);
+			if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size())
+				std::exit(2);
+		};
+		const auto read = [](const QString &path) {
+			QFile f(path);
+			return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+		};
+		// a section's value in a file; a null string without one
+		const auto valueIn = [&read](const QString &path, const QString &section, const QString &key) {
+			bool inside = false;
+			for (const QString &line : QString::fromUtf8(read(path)).split(QLatin1Char('\n')))
+			{
+				if (line.startsWith(QLatin1Char('[')))
+					inside = line == QLatin1Char('[') + section + QLatin1Char(']');
+				else if (inside && line.startsWith(key + QLatin1Char('=')))
+					return line.mid(key.size() + 1);
+			}
+			return QString();
+		};
+		QStringList shown;
+		lm::setMessageSinkForTest([&shown](const QString &text) { shown.append(text); });
+		QString chosen; // what the file dialogs answer
+		lm::setSaveAsPathForTest([&chosen](const QString &) { return chosen; });
+		lm::setOpenPathForTest([&chosen](const QString &) { return chosen; });
+		const auto press = [](OptionsDialog &dialog, const char *name) {
+			if (auto *button = dialog.findChild<QPushButton *>(QLatin1String(name)))
+				button->click();
+		};
+		const QString imported = OptionsDialog::tr("Options imported from file.");
+		const QString importFailed = OptionsDialog::tr("Failed to import options from file.");
+		const QString exported = OptionsDialog::tr("Options exported to file.");
+		const QString exportFailed = OptionsDialog::tr("Failed to write options to file.");
+		COptionsMgr *mgr = GetOptionsMgr();
+		lm::Theme *theme = lm::Theme::instance();
+		theme->setMode(lm::ThemeMode::Light);
+		const QString languageKey = QStringLiteral("Appearance/Language");
+		const String folder = "/backups/c\xC3\xB3pias = 1/";
+
+		// options of every kind: the engine's, the pages' and the menus'
+		// that LibreMerge keeps itself, colors, filters, the mode and the
+		// language
+		theme->setMode(lm::ThemeMode::Dark);
+		const String darkScheme = mgr->GetString(OPT_COLOR_SCHEME_DARK);
+		mgr->SaveOption(OPT_CLR_DIFF, 0x123456);
+		lm::reloadColors();
+		mgr->SaveOption(OPT_CMP_IGNORE_CASE, true);
+		mgr->SaveOption(OPT_TAB_SIZE, 8);
+		mgr->SaveOption(OPT_BACKUP_GLOBALFOLDER, folder);
+		mgr->SaveOption("FileTypes/C.exts", String("c;h;lmx"));
+		{
+			LineFiltersList lines;
+			lines.AddFilter("^one", true);
+			lines.AddFilter("two = 2", false);
+			lm::saveLineFilters(true, lines);
+			SubstitutionFiltersList pairs;
+			pairs.Add("from", "to", true, false, true, true);
+			pairs.SetEnabled(true);
+			lm::saveSubstitutionFilters(pairs);
+		}
+		lm::setFileFilterMask(QStringLiteral("*.cpp"));
+		{
+			QSettings settings;
+			settings.setValue(QStringLiteral("General/ScrollToFirstDiff"), true);
+			settings.setValue(QStringLiteral("General/CloseWithEsc"), 2);
+			settings.setValue(QStringLiteral("TableCompare/CSVFilePatterns"), QStringLiteral("*.csv;*.lmx"));
+			settings.setValue(QStringLiteral("TableCompare/CSVDelimiterCharacter"), QStringLiteral("|"));
+			settings.setValue(QStringLiteral("BinaryCompare/FilePatterns"), QStringLiteral("*.lmb"));
+			settings.setValue(QStringLiteral("ImageCompare/OverlayAlpha"), 55);
+			settings.setValue(QStringLiteral("FolderCompare/TreeView"), false);
+			settings.setValue(languageKey, QStringLiteral("fr"));
+		}
+
+		// Export, with a change on a page: it is saved first
+		const QString file = dir.filePath(QStringLiteral("exported.ini"));
+		{
+			OptionsDialog dialog;
+			press(dialog, "exportOptions");
+			check(shown.isEmpty() && !dialog.optionsWritten(), "Export: cancelled, nothing happens");
+			press(dialog, "importOptions");
+			check(shown.isEmpty() && !dialog.optionsWritten(), "Import: cancelled, nothing happens");
+			auto *time = dialog.findChild<QCheckBox *>(QStringLiteral("backupAddTime"));
+			if (time == nullptr)
+				return 2;
+			time->setChecked(true);
+			chosen = dir.filePath(QStringLiteral("exported")); // no extension
+			QElapsedTimer timer;
+			timer.start();
+			press(dialog, "exportOptions");
+			printf("  exported in %lld ms, %lld bytes\n", static_cast<long long>(timer.elapsed()),
+				static_cast<long long>(QFileInfo(file).size()));
+			check(shown == QStringList{ exported } && QFileInfo::exists(file)
+					&& !QFileInfo::exists(chosen),
+				"Export writes the file, .ini added, and says so");
+			check(dialog.optionsWritten() && mgr->GetBool(OPT_BACKUP_ADD_TIME)
+					&& valueIn(file, QStringLiteral("WinMerge"), QStringLiteral("Backup/NameAddTime"))
+						== QStringLiteral("1"),
+				"with what the pages show, saved first");
+		}
+		const auto has = [&valueIn, &file](const char *key, const char *value, const char *type) {
+			return valueIn(file, QStringLiteral("WinMerge"), QLatin1String(key)) == QString::fromUtf8(value)
+				&& valueIn(file, QStringLiteral("WinMerge.TypeInfo"), QLatin1String(key)) == QLatin1String(type);
+		};
+		check(has("Settings/IgnoreCase", "1", "bool") && has("Settings/TabSize", "8", "int")
+				&& has("Backup/GlobalFolder", folder.c_str(), "string")
+				&& has("Settings/DifferenceColor", "0x123456", "int"),
+			"the engine's options, with their types, the colors in hexadecimal");
+		check(has("Settings/ScrollToFirst", "1", "bool") && has("Settings/CloseWithEsc", "2", "int")
+				&& has("Settings/CSVFilePatterns", "*.csv;*.lmx", "string")
+				&& has("Settings/CSVDelimiterCharacter", "|", "string")
+				&& has("Settings/BinaryFilePatterns", "*.lmb", "string"),
+			"the pages' that LibreMerge keeps, by WinMerge's names");
+		check(has("Settings/ImageOverlayAlpha", "55", "int") && has("Settings/TreeMode", "0", "bool")
+				&& has("Settings/LocBarMoveCursorOnClick", "1", "bool"),
+			"and the menus'");
+		// (upstream writes any number with "color" in its name so)
+		check(has("Settings/ColorMode", "0x000001", "int") && has("Locale/LanguageId", "1036", "int")
+				&& has("Appearance/Language", "fr", "string"),
+			"the mode and the language, as WinMerge has them");
+		check(has("LineFilters/Values", "2", "int") && has("LineFilters/Filter01", "two = 2", "string")
+				&& has("SubstitutionFilters/Pattern00", "from", "string"),
+			"the line and substitution filters");
+		bool every = !lm::settingNames().isEmpty();
+		for (const QString &name : lm::settingNames())
+			if (valueIn(file, QStringLiteral("WinMerge.TypeInfo"), name).isNull())
+			{
+				printf("  not exported: %s\n", qPrintable(name));
+				every = false;
+			}
+		check(every, "every option -cfg takes is there");
+
+		// settings as a first start has them, with no filters registered
+		const auto startAnew = [mgr, theme]() {
+			theme->setMode(lm::ThemeMode::Light);
+			for (const String &name : { OPT_CLR_DIFF, OPT_CMP_IGNORE_CASE, OPT_TAB_SIZE,
+					OPT_BACKUP_GLOBALFOLDER, OPT_BACKUP_ADD_TIME, String("FileTypes/C.exts") })
+			{
+				mgr->Reset(name);
+				mgr->SaveOption(name);
+			}
+			lm::reloadColors();
+			String extensions[LangServices::SRC_MAX_ENTRY];
+			Options::EditorSyntax::Load(mgr, extensions);
+			Options::EditorSyntax::Save(mgr, extensions);
+			lm::saveLineFilters(false, LineFiltersList());
+			lm::saveSubstitutionFilters(SubstitutionFiltersList());
+			lm::setFileFilterMask(QStringLiteral("*.*"));
+			QSettings settings;
+			for (const char *key : { "General", "TableCompare", "BinaryCompare", "ImageCompare",
+					"FolderCompare", "Appearance/Language" })
+				settings.remove(QLatin1String(key));
+		};
+		startAnew();
+		check(mgr->Get("LineFilters/Filter00").GetType() == varprop::VT_NULL
+				&& mgr->Get("SubstitutionFilters/Pattern00").GetType() == varprop::VT_NULL
+				&& !OptionsDialog::scrollToFirstDiff()
+				&& lm::diffColors().diff != QColor(0x56, 0x34, 0x12),
+			"(everything back to its default)");
+
+		// Import, over what the command line set
+		lm::useOptions({ { QStringLiteral("Settings/ScrollToFirst"), QStringLiteral("0") } });
+		{
+			OptionsDialog dialog;
+			shown.clear();
+			chosen = file;
+			press(dialog, "importOptions");
+			check(shown == QStringList{ imported } && dialog.optionsWritten()
+					&& dialog.colorsChanged() && dialog.cancelEnabledForTest(),
+				"Import reads it and says so, and Cancel still closes");
+			auto *time = dialog.findChild<QCheckBox *>(QStringLiteral("backupAddTime"));
+			auto *global = dialog.findChild<QLineEdit *>(QStringLiteral("backupFolder"));
+			auto *language = dialog.findChild<QComboBox *>(QStringLiteral("language"));
+			check(time != nullptr && time->isChecked() && global != nullptr
+					&& global->text() == QString::fromStdString(folder)
+					&& language != nullptr && language->currentData().toString() == QStringLiteral("fr"),
+				"the pages show what it has");
+			// OK with nothing changed keeps it all
+			dialog.saveForTest();
+		}
+		check(mgr->GetBool(OPT_CMP_IGNORE_CASE) && mgr->GetInt(OPT_TAB_SIZE) == 8
+				&& mgr->GetString(OPT_BACKUP_GLOBALFOLDER) == folder && mgr->GetBool(OPT_BACKUP_ADD_TIME)
+				&& QSettings().value(QStringLiteral("Settings/TabSize")).toInt() == 8,
+			"the engine's options are in effect, and saved");
+		check(OptionsDialog::scrollToFirstDiff()
+				&& OptionsDialog::closeWithEsc() == OptionsDialog::EscTabOnly
+				&& lm::TableSettings::load().csvFilePatterns == QStringLiteral("*.csv;*.lmx")
+				&& lm::TableSettings::load().csvDelimiter == QStringLiteral("|")
+				&& lm::binaryFilePatterns() == QStringLiteral("*.lmb"),
+			"and so are LibreMerge's own, the command line's included");
+		check(QSettings().value(QStringLiteral("ImageCompare/OverlayAlpha")).toInt() == 55
+				&& !QSettings().value(QStringLiteral("FolderCompare/TreeView"), true).toBool()
+				&& QSettings().value(languageKey).toString() == QStringLiteral("fr"),
+			"the menus' and the language");
+		check(theme->mode() == lm::ThemeMode::Dark && lm::colorsAreDark()
+				&& mgr->GetString(OPT_COLOR_SCHEME_DARK) == darkScheme
+				&& lm::diffColors().diff == QColor(0x56, 0x34, 0x12),
+			"the mode, with the file's colors rather than its scheme's");
+		{
+			LineFiltersList lines;
+			lm::copyLineFilters(&lines);
+			SubstitutionFiltersList pairs;
+			lm::copySubstitutionFilters(&pairs);
+			check(lm::lineFiltersEnabled() && lines.GetCount() == 2
+					&& lines.GetAt(0).filterStr == "^one" && lines.GetAt(0).enabled
+					&& lines.GetAt(1).filterStr == "two = 2" && !lines.GetAt(1).enabled,
+				"the line filters, though none was there before");
+			check(pairs.GetEnabled() && pairs.GetCount() == 1 && pairs.GetAt(0).pattern == "from"
+					&& pairs.GetAt(0).replacement == "to" && pairs.GetAt(0).useRegExp
+					&& !pairs.GetAt(0).caseSensitive && pairs.GetAt(0).matchWholeWordOnly,
+				"and the substitution filters");
+		}
+		check(lm::fileFilterMask() == QStringLiteral("*.cpp"), "the file filter");
+		{
+			const LangServices::TextDefinition *type = LangServices::GetTextType(_T("lmx"));
+			check(type != nullptr && String(type->name) == "C", "the file types' extensions");
+		}
+
+		// a second export gives the same file
+		{
+			OptionsDialog dialog;
+			shown.clear();
+			const QString again = dir.filePath(QStringLiteral("again.ini"));
+			chosen = again;
+			press(dialog, "exportOptions");
+			check(shown == QStringList{ exported } && !read(again).isEmpty() && read(again) == read(file),
+				"exported again, the file is the same");
+		}
+
+		// the system's language is LibreMerge's own: no LANGID for it
+		QSettings().setValue(languageKey, QString());
+		const QString system = dir.filePath(QStringLiteral("system.ini"));
+		check(lm::exportOptions(system)
+				&& valueIn(system, QStringLiteral("WinMerge"), QStringLiteral("Locale/LanguageId")).isNull()
+				&& !valueIn(system, QStringLiteral("WinMerge.TypeInfo"), languageKey).isNull(),
+			"the system's language goes without a LANGID");
+		QSettings().setValue(languageKey, QStringLiteral("de"));
+		check(lm::importOptions(system) && QSettings().value(languageKey).toString().isEmpty(),
+			"and comes back");
+
+		// a file as WinMerge writes it, with options LibreMerge lacks, a
+		// number out of its range and a region's LANGID
+		startAnew();
+		const QString winmerge = dir.filePath(QStringLiteral("winmerge.ini"));
+		write(winmerge, "\xEF\xBB\xBF[WinMerge]\r\nLocale/LanguageId=2055\r\nSettings/ColorMode=1\r\n"
+			"Settings/CloseWithEsc=9\r\nSettings/CloseWithOK=1\r\nSettings/SingleInstance=1\r\n"
+			"Settings/DifferenceColor=0x0000ff\r\nBackup/EnableFolder=1\r\n"
+			"Settings/ImageOverlayAlpha=101\r\nSettings/ImageZoom=2000\r\n"
+			"LineFilters/Values=1\r\nLineFilters/Filter00=^three\r\nLineFilters/Enabled00=1\r\n"
+			"[WinMerge.TypeInfo]\r\nSettings/CloseWithOK=bool\r\n");
+		check(lm::importOptions(winmerge) && mgr->GetBool(OPT_BACKUP_FOLDERCMP)
+				&& OptionsDialog::closeSelectorOnCompare()
+				&& QSettings().value(QStringLiteral("ImageCompare/Zoom")).toInt() == 2000,
+			"a file of WinMerge's: the options both have");
+		check(OptionsDialog::closeWithEsc() == OptionsDialog::EscTabOrMainWindow
+				&& !QSettings().contains(QStringLiteral("ImageCompare/OverlayAlpha"))
+				&& mgr->Get("Settings/SingleInstance").GetType() == varprop::VT_NULL,
+			"neither numbers out of their range nor options LibreMerge lacks");
+		check(QSettings().value(languageKey).toString() == QStringLiteral("de"),
+			"Swiss German reads German");
+		{
+			LineFiltersList lines;
+			lm::copyLineFilters(&lines);
+			check(lines.GetCount() == 1 && lines.GetAt(0).filterStr == "^three", "its line filter");
+		}
+		write(winmerge, "[WinMerge]\nLocale/LanguageId=1041\n");
+		check(lm::importOptions(winmerge)
+				&& QSettings().value(languageKey).toString() == QStringLiteral("de"),
+			"a language LibreMerge lacks leaves its own");
+		write(winmerge, "[WinMerge]\nLocale/LanguageId=2070\n");
+		check(lm::importOptions(winmerge)
+				&& QSettings().value(languageKey).toString() == QStringLiteral("de"),
+			"and Portugal's Portuguese is not Brazil's");
+
+		// files that cannot be imported, or written
+		{
+			OptionsDialog dialog;
+			shown.clear();
+			chosen = dir.filePath(QStringLiteral("missing.ini"));
+			press(dialog, "importOptions");
+			chosen = dir.filePath(QStringLiteral("text.ini"));
+			write(chosen, "some text\nSettings/CloseWithOK=0\n");
+			press(dialog, "importOptions");
+			check(shown == QStringList({ importFailed, importFailed }) && !dialog.optionsWritten()
+					&& OptionsDialog::closeSelectorOnCompare(),
+				"a missing file or one without options: a warning, nothing changed");
+			shown.clear();
+			chosen = dir.filePath(QStringLiteral("no/such/folder/options.ini"));
+			press(dialog, "exportOptions");
+			check(shown == QStringList{ exportFailed } && !QFileInfo::exists(chosen),
+				"a folder that is not there: the file cannot be written");
+		}
+
+		// over a file already there, what else it has stays, as upstream's
+		const QString existing = dir.filePath(QStringLiteral("existing.ini"));
+		write(existing, "[Other]\nkey=value\n[WinMerge]\nSettings/SingleInstance=1\nSettings/TabSize=3\n");
+		check(lm::exportOptions(existing)
+				&& valueIn(existing, QStringLiteral("Other"), QStringLiteral("key")) == QStringLiteral("value")
+				&& valueIn(existing, QStringLiteral("WinMerge"), QStringLiteral("Settings/SingleInstance"))
+					== QStringLiteral("1")
+				&& valueIn(existing, QStringLiteral("WinMerge"), QStringLiteral("Settings/TabSize"))
+					== QString::number(mgr->GetInt(OPT_TAB_SIZE)),
+			"an export over a file keeps what else it has");
+
+		theme->setMode(lm::ThemeMode::System);
+		lm::setOpenPathForTest({});
+		lm::setSaveAsPathForTest({});
+		lm::setMessageSinkForTest({});
+		return ok ? 0 : 1;
+	}
+
+	if (parser.isSet(selftestBackupOpt))
+	{
+		// WinMerge's Backup Files page (PropBackups) and CMergeApp::
+		// CreateBackup (FileSaveHelper::CreateBackup): where a backup goes
+		// and how it is named, the question when one fails, the backup of
+		// a file comparison's save and those of a folder comparison's copy
+		bool ok = true;
+		const auto check = [&ok](bool condition, const char *what)
+		{
+			printf("%-66s %s\n", what, condition ? "ok" : "FAILED");
+			ok = ok && condition;
+		};
+		QTemporaryDir dir;
+		if (!dir.isValid())
+			return 2;
+		const auto write = [](const QString &path, const QByteArray &bytes) {
+			QDir().mkpath(QFileInfo(path).path());
+			QFile f(path);
+			if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size())
+				std::exit(2);
+		};
+		const auto read = [](const QString &path) {
+			QFile f(path);
+			return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray("<missing>");
+		};
+		COptionsMgr *mgr = GetOptionsMgr();
+		// what a folder copy writes over is gone, not in the user's Trash
+		mgr->Set(OPT_USE_RECYCLE_BIN, false);
+		const auto options = [mgr](bool folder, bool file, int location,
+				const QString &global, bool bak, bool time) {
+			mgr->Set(OPT_BACKUP_FOLDERCMP, folder);
+			mgr->Set(OPT_BACKUP_FILECMP, file);
+			mgr->Set(OPT_BACKUP_LOCATION, location);
+			mgr->Set(OPT_BACKUP_GLOBALFOLDER, global.toStdString());
+			mgr->Set(OPT_BACKUP_ADD_BAK, bak);
+			mgr->Set(OPT_BACKUP_ADD_TIME, time);
+		};
+		const auto defaults = [&options]() {
+			options(false, true, 0, QString(), true, false);
+		};
+
+		check(!mgr->GetDefault<bool>(OPT_BACKUP_FOLDERCMP) && mgr->GetDefault<bool>(OPT_BACKUP_FILECMP)
+				&& mgr->GetDefault<int>(OPT_BACKUP_LOCATION) == 0
+				&& mgr->GetDefault<String>(OPT_BACKUP_GLOBALFOLDER).empty()
+				&& mgr->GetDefault<bool>(OPT_BACKUP_ADD_BAK) && !mgr->GetDefault<bool>(OPT_BACKUP_ADD_TIME),
+			"WinMerge's defaults: file comparisons, own folder, .bak");
+
+		// the defaults: <name>.bak next to the file, its time kept
+		const QString note = dir.filePath(QStringLiteral("note.txt"));
+		write(note, "one\n");
+		{
+			QFile f(note);
+			if (f.open(QIODevice::Append))
+				f.setFileTime(QDateTime::currentDateTime().addDays(-2), QFileDevice::FileModificationTime);
+		}
+		lm::BackupResult made = lm::makeBackup(false, note);
+		check(made.attempted && made.success && made.backupPath == note + QStringLiteral(".bak")
+				&& read(made.backupPath) == "one\n",
+			"note.txt.bak next to the file");
+		check(qAbs(QFileInfo(made.backupPath).lastModified().msecsTo(QFileInfo(note).lastModified())) < 1000,
+			"the backup keeps the file's modification time, as CopyFile");
+		write(note, "two\n");
+		made = lm::makeBackup(false, note);
+		check(made.success && read(made.backupPath) == "two\n", "a backup already there is written over");
+		check(!lm::makeBackup(true, note).attempted, "none for a folder comparison by default");
+		check(!lm::makeBackup(false, dir.filePath(QStringLiteral("missing.txt"))).attempted,
+			"none of a file not there yet");
+		const QString makefile = dir.filePath(QStringLiteral("Makefile"));
+		write(makefile, "all:\n");
+		made = lm::makeBackup(false, makefile);
+		check(made.success && made.backupPath == makefile + QStringLiteral(".bak"),
+			"a name without extension: Makefile.bak");
+
+		// the time, with and without .bak
+		options(false, true, 0, QString(), true, true);
+		made = lm::makeBackup(false, note);
+		const QRegularExpression stamped(QStringLiteral("^note-\\d{14}\\.txt\\.bak$"));
+		check(made.success && stamped.match(QFileInfo(made.backupPath).fileName()).hasMatch()
+				&& read(made.backupPath) == "two\n",
+			"with the time: note-YYYYMMDDhhmmss.txt.bak");
+		options(false, true, 0, QString(), false, true);
+		made = lm::makeBackup(false, note);
+		check(made.success && QRegularExpression(QStringLiteral("^note-\\d{14}\\.txt$"))
+				.match(QFileInfo(made.backupPath).fileName()).hasMatch(),
+			"the time without .bak: note-YYYYMMDDhhmmss.txt");
+
+		// the global folder: its %VAR% expanded, made when missing; an
+		// empty one is the file's own folder
+		qputenv("LM_BACKUP_SELFTEST", dir.path().toUtf8());
+		options(false, true, 1, QStringLiteral("%LM_BACKUP_SELFTEST%/backups/deep/"), true, false);
+		made = lm::makeBackup(false, note);
+		check(made.success && made.backupPath == dir.filePath(QStringLiteral("backups/deep/note.txt.bak"))
+				&& read(made.backupPath) == "two\n",
+			"the global folder, %VAR% expanded and made when missing");
+		options(false, true, 1, QString(), true, false);
+		made = lm::makeBackup(false, note);
+		check(made.success && made.backupPath == note + QStringLiteral(".bak"),
+			"an empty global folder is the file's own");
+
+		// a backup that fails: neither .bak nor the time, in the file's
+		// own folder, would be the file itself, left as it is
+		options(false, true, 0, QString(), false, false);
+		made = lm::makeBackup(false, note);
+		check(made.attempted && !made.success && read(note) == "two\n",
+			"a backup over the file itself fails, the file untouched");
+		QStringList asked;
+		bool answer = false;
+		bool tick = false;
+		lm::setQuestionSinkForTest([&asked, &answer, &tick](const QString &text, bool *dontAskAgain) {
+			asked.append(text);
+			if (dontAskAgain != nullptr)
+				*dontAskAgain = tick;
+			return answer;
+		});
+		check(!lm::createBackup(nullptr, false, note) && asked.size() == 1
+				&& asked.first() == QCoreApplication::translate("MessageBoxes",
+					"Unable to backup original file:\n%1\n\nContinue anyway?")
+					.arg(note + QStringLiteral("\n(→ ") + note + QLatin1Char(')')),
+			"it asks whether to go on, naming the file and the backup");
+		answer = true;
+		check(lm::createBackup(nullptr, false, note) && asked.size() == 2, "Yes goes on without it");
+		// a global folder that cannot be made: no backup's name to show
+		options(false, true, 1, note + QStringLiteral("/sub"), true, false);
+		made = lm::makeBackup(false, note);
+		check(made.attempted && !made.success && made.backupPath.isEmpty(),
+			"a global folder that cannot be made fails");
+		check(lm::createBackup(nullptr, false, note) && asked.size() == 3
+				&& !asked.last().contains(QStringLiteral("→")),
+			"and the question names the file only");
+		// "Don't ask this question again": the answer from then on
+		tick = true;
+		check(lm::createBackup(nullptr, false, note) && asked.size() == 4
+				&& lm::rememberedAnswer(QStringLiteral("BackupFailedPrompt")) == lm::AnswerYes,
+			"Don't ask again keeps the answer");
+		tick = false;
+		answer = false;
+		check(lm::createBackup(nullptr, false, note) && asked.size() == 4, "and gives it without asking");
+		bool listed = false;
+		for (const lm::HideableMessage &message : lm::hideableMessages())
+			listed = listed || message.key == QStringLiteral("BackupFailedPrompt");
+		check(listed, "Options > Message Boxes lists the question");
+		lm::setRememberedAnswer(QStringLiteral("BackupFailedPrompt"), lm::NoAnswer);
+
+		// a file comparison's save
+		const auto saveCompared = [&write](const QString &left, const QString &right, QString *error) {
+			write(left, "left\n");
+			write(right, "right\n");
+			FileCompareView view;
+			if (!view.compare(left, right, error))
+				return false;
+			view.copyAllFrom(0);
+			return view.saveModified(error);
+		};
+		const QString left = dir.filePath(QStringLiteral("save/left.txt"));
+		const QString right = dir.filePath(QStringLiteral("save/right.txt"));
+		QString error;
+		options(false, false, 0, QString(), true, false);
+		check(saveCompared(left, right, &error) && read(right) == "left\n"
+				&& !QFileInfo::exists(right + QStringLiteral(".bak")),
+			"a save without backups for file comparisons");
+		options(false, true, 1, dir.filePath(QStringLiteral("saved")), true, true);
+		check(saveCompared(left, right, &error) && read(right) == "left\n",
+			"a save with the time, in the global folder");
+		const QStringList saved = QDir(dir.filePath(QStringLiteral("saved"))).entryList(QDir::Files);
+		check(saved.size() == 1 && QRegularExpression(QStringLiteral("^right-\\d{14}\\.txt\\.bak$"))
+				.match(saved.value(0)).hasMatch()
+				&& read(dir.filePath(QStringLiteral("saved/")) + saved.value(0)) == "right\n",
+			"keeps the file it wrote over there");
+		options(false, true, 0, QString(), false, false);
+		asked.clear();
+		answer = false;
+		check(!saveCompared(left, right, &error) && asked.size() == 1 && read(right) == "right\n",
+			"No to the question leaves the file unsaved");
+		answer = true;
+		check(saveCompared(left, right, &error) && asked.size() == 2 && read(right) == "left\n",
+			"Yes saves it without a backup");
+
+		// a folder comparison's copy: the files it writes over, not a
+		// folder's, and only when asked for folder comparisons
+		const QString leftDir = dir.filePath(QStringLiteral("L"));
+		const QString rightDir = dir.filePath(QStringLiteral("R"));
+		write(leftDir + QStringLiteral("/a.txt"), "new a\n");
+		write(rightDir + QStringLiteral("/a.txt"), "old a\n");
+		write(leftDir + QStringLiteral("/b.txt"), "new b\n");
+		write(rightDir + QStringLiteral("/b.txt"), "old b\n");
+		write(leftDir + QStringLiteral("/c.txt"), "new c\n");
+		write(rightDir + QStringLiteral("/c.txt"), "old c\n");
+		write(leftDir + QStringLiteral("/sub/d.txt"), "new d\n");
+		write(rightDir + QStringLiteral("/sub/d.txt"), "old d\n");
+		write(leftDir + QStringLiteral("/only.txt"), "only\n");
+		QStringList shown;
+		lm::setMessageSinkForTest([&shown](const QString &text) { shown.append(text); });
+		{
+			FolderCompareView view;
+			view.start(QStringList{ leftDir, rightDir });
+			for (int i = 0; i < 400 && view.isComparingForTest(); ++i)
+			{
+				QThread::msleep(25);
+				QCoreApplication::processEvents();
+			}
+			options(false, true, 0, QString(), true, false);
+			view.copyRowForTest(QStringLiteral("a.txt"), 0, 1);
+			check(read(rightDir + QStringLiteral("/a.txt")) == "new a\n"
+					&& !QFileInfo::exists(rightDir + QStringLiteral("/a.txt.bak")),
+				"a folder copy without backups by default");
+			options(true, true, 0, QString(), true, false);
+			view.copyRowForTest(QStringLiteral("b.txt"), 0, 1);
+			check(read(rightDir + QStringLiteral("/b.txt")) == "new b\n"
+					&& read(rightDir + QStringLiteral("/b.txt.bak")) == "old b\n",
+				"with them, b.txt.bak keeps the file written over");
+			view.copyRowForTest(QStringLiteral("sub"), 0, 1);
+			check(read(rightDir + QStringLiteral("/sub/d.txt")) == "new d\n"
+					&& !QFileInfo::exists(rightDir + QStringLiteral("/sub/d.txt.bak")),
+				"a folder's files have none");
+			view.copyRowForTest(QStringLiteral("only.txt"), 0, 1);
+			check(read(rightDir + QStringLiteral("/only.txt")) == "only\n"
+					&& !QFileInfo::exists(rightDir + QStringLiteral("/only.txt.bak")),
+				"nor a file not there yet");
+			options(true, true, 0, QString(), false, false);
+			asked.clear();
+			answer = false;
+			view.copyRowForTest(QStringLiteral("c.txt"), 0, 1);
+			check(asked.size() == 1 && read(rightDir + QStringLiteral("/c.txt")) == "old c\n"
+					&& shown.contains(FolderCompareView::tr("Error backing up file")),
+				"No after a failed backup copies nothing, with upstream's error");
+			answer = true;
+			view.copyRowForTest(QStringLiteral("c.txt"), 0, 1);
+			check(asked.size() == 2 && read(rightDir + QStringLiteral("/c.txt")) == "new c\n",
+				"Yes copies without it");
+		}
+		lm::setQuestionSinkForTest({});
+		lm::setMessageSinkForTest({});
+		defaults();
+
+		// the page: PropBackups' controls, the global folder saved trimmed
+		// with a slash at its end, and Defaults
+		{
+			OptionsDialog dialog;
+			QWidget *page = dialog.pageForTest(OptionsDialog::BackupPage);
+			const auto box = [page](const char *name) {
+				return page->findChild<QCheckBox *>(QLatin1String(name));
+			};
+			auto *original = page->findChild<QRadioButton *>(QStringLiteral("backupOriginalFolder"));
+			auto *global = page->findChild<QRadioButton *>(QStringLiteral("backupGlobalFolder"));
+			auto *folder = page->findChild<QLineEdit *>(QStringLiteral("backupFolder"));
+			const bool found = box("backupFolderCompare") && box("backupFileCompare")
+				&& box("backupAddBak") && box("backupAddTime") && original && global && folder;
+			check(found && !box("backupFolderCompare")->isChecked() && box("backupFileCompare")->isChecked()
+					&& original->isChecked() && folder->text().isEmpty()
+					&& box("backupAddBak")->isChecked() && !box("backupAddTime")->isChecked(),
+				"the page shows the options");
+			if (found)
+			{
+				box("backupFolderCompare")->setChecked(true);
+				box("backupFileCompare")->setChecked(false);
+				global->setChecked(true);
+				folder->setText(QStringLiteral("  ") + dir.filePath(QStringLiteral("global")) + QStringLiteral("  "));
+				box("backupAddBak")->setChecked(false);
+				box("backupAddTime")->setChecked(true);
+				dialog.saveForTest();
+				check(mgr->GetBool(OPT_BACKUP_FOLDERCMP) && !mgr->GetBool(OPT_BACKUP_FILECMP)
+						&& mgr->GetInt(OPT_BACKUP_LOCATION) == 1
+						&& QString::fromStdString(mgr->GetString(OPT_BACKUP_GLOBALFOLDER))
+							== dir.filePath(QStringLiteral("global/"))
+						&& !mgr->GetBool(OPT_BACKUP_ADD_BAK) && mgr->GetBool(OPT_BACKUP_ADD_TIME),
+					"OK saves them, the folder trimmed and ending in a slash");
+				dialog.selectCategoryForTest(23); // Backup Files
+				dialog.restoreDefaultsForTest();
+				check(!box("backupFolderCompare")->isChecked() && box("backupFileCompare")->isChecked()
+						&& original->isChecked() && folder->text().isEmpty()
+						&& box("backupAddBak")->isChecked() && !box("backupAddTime")->isChecked(),
+					"Defaults puts WinMerge's back");
+			}
+		}
+		{
+			OptionsDialog dialog;
+			QWidget *page = dialog.pageForTest(OptionsDialog::BackupPage);
+			auto *global = page->findChild<QRadioButton *>(QStringLiteral("backupGlobalFolder"));
+			auto *folder = page->findChild<QLineEdit *>(QStringLiteral("backupFolder"));
+			check(global != nullptr && global->isChecked() && folder != nullptr
+					&& folder->text() == dir.filePath(QStringLiteral("global/")),
+				"and the page opens with what was saved");
+		}
+		defaults();
+
+		// the command line's -cfg, by WinMerge's names, in full or in part
+		check(lm::useOptions({ { QStringLiteral("Backup/EnableFile"), QStringLiteral("0") },
+				{ QStringLiteral("EnableFolder"), QStringLiteral("1") } }).isEmpty()
+				&& !mgr->GetBool(OPT_BACKUP_FILECMP) && mgr->GetBool(OPT_BACKUP_FOLDERCMP),
+			"-cfg Backup/EnableFile=0 and EnableFolder=1");
+		defaults();
+
+		// the switch LibreMerge up to 1.6 kept, moved to WinMerge's name once
+		{
+			QSettings settings;
+			settings.remove(QStringLiteral("Backup/EnableFile"));
+			settings.setValue(QStringLiteral("Backup/FileCompare"), false);
+			lm::migrateBackupSwitchForTest();
+			check(settings.contains(QStringLiteral("Backup/EnableFile"))
+					&& !settings.value(QStringLiteral("Backup/EnableFile")).toBool()
+					&& !settings.contains(QStringLiteral("Backup/FileCompare")),
+				"1.6's Backup/FileCompare becomes Backup/EnableFile");
+			settings.setValue(QStringLiteral("Backup/EnableFile"), true);
+			settings.setValue(QStringLiteral("Backup/FileCompare"), false);
+			lm::migrateBackupSwitchForTest();
+			check(settings.value(QStringLiteral("Backup/EnableFile")).toBool()
+					&& !settings.contains(QStringLiteral("Backup/FileCompare")),
+				"without writing over a value of WinMerge's name");
+		}
+		return ok ? 0 : 1;
 	}
 
 	if (parser.isSet(selftestWindowPlacementOpt))

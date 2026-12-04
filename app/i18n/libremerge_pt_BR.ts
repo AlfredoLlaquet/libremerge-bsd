@@ -435,10 +435,6 @@ Limpe o filtro de exibição ou ajuste o filtro para mostrar todas as linhas ant
         <translation>salvamento cancelado</translation>
     </message>
     <message>
-        <source>could not create the backup file %1</source>
-        <translation>não foi possível criar o arquivo de backup %1</translation>
-    </message>
-    <message>
         <source>cannot write %1</source>
         <translation>não foi possível gravar %1</translation>
     </message>
@@ -1752,6 +1748,10 @@ O arquivo pode ser somente leitura.</translation>
             <numerusform>%n itens não puderam ser copiados.</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Error backing up file</source>
+        <translation>Erro ao fazer o backup do arquivo</translation>
+    </message>
     <message numerus="yes">
         <source>Move %n item(s) to the Trash?</source>
         <translation>
@@ -1952,10 +1952,6 @@ O arquivo pode ser somente leitura.</translation>
     <message>
         <source>save canceled</source>
         <translation>salvamento cancelado</translation>
-    </message>
-    <message>
-        <source>could not create the backup file %1</source>
-        <translation>não foi possível criar o arquivo de backup %1</translation>
     </message>
     <message>
         <source>cannot write %1</source>
@@ -3627,6 +3623,16 @@ desde o último escaneamento.
 Recarregar?</translation>
     </message>
     <message>
+        <source>Unable to backup original file:
+%1
+
+Continue anyway?</source>
+        <translation>Incapaz de fazer o backup do arquivo original:
+%1
+
+Continuar de qualquer maneira?</translation>
+    </message>
+    <message>
         <source>Another application updated
 %1
 since LibreMerge loaded it.
@@ -4153,6 +4159,30 @@ Checando identidade binária...</translation>
         <translation>Falha na importação de opções do arquivo.</translation>
     </message>
     <message>
+        <source>Import...</source>
+        <translation>Importar...</translation>
+    </message>
+    <message>
+        <source>Export...</source>
+        <translation>Exportar...</translation>
+    </message>
+    <message>
+        <source>Select file for import</source>
+        <translation>Selecione o arquivo para importar</translation>
+    </message>
+    <message>
+        <source>Options imported from file.</source>
+        <translation>Opções importadas do arquivo.</translation>
+    </message>
+    <message>
+        <source>Options exported to file.</source>
+        <translation>Opções exportadas para o arquivo.</translation>
+    </message>
+    <message>
+        <source>Failed to write options to file.</source>
+        <translation>Falha na gravação de opções em arquivo.</translation>
+    </message>
+    <message>
         <source>Select file for export</source>
         <translation>Selecione o arquivo para exportar</translation>
     </message>
@@ -4601,12 +4631,40 @@ $linenum: Número da linha atual do cursor</translation>
         <translation>Criar arquivos de backup para:</translation>
     </message>
     <message>
-        <source>File compare</source>
-        <translation>Comparação de arquivos</translation>
+        <source>&amp;Folder compare</source>
+        <translation>&amp;Comparação de pastas</translation>
     </message>
     <message>
-        <source>The backup is written next to the original file, with the .bak extension.</source>
-        <translation>O backup é gravado na mesma pasta do arquivo original, com a extensão .bak.</translation>
+        <source>Fil&amp;e compare</source>
+        <translation>Com&amp;paração de arquivos</translation>
+    </message>
+    <message>
+        <source>Create backup files in:</source>
+        <translation>Criar arquivos de backup em:</translation>
+    </message>
+    <message>
+        <source>&amp;Original file&apos;s folder</source>
+        <translation>&amp;Pasta original do arquivo</translation>
+    </message>
+    <message>
+        <source>&amp;Global backup folder:</source>
+        <translation>&amp;Pasta global de backups:</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>Navegar...</translation>
+    </message>
+    <message>
+        <source>Backup filename:</source>
+        <translation>Nome do arquivo de backup:</translation>
+    </message>
+    <message>
+        <source>&amp;Append .bak extension</source>
+        <translation>&amp;Anexar a extensão .bak</translation>
+    </message>
+    <message>
+        <source>A&amp;ppend timestamp</source>
+        <translation>A&amp;nexar carimbo de data/hora</translation>
     </message>
     <message>
         <source>Default Codepage</source>
@@ -5310,10 +5368,6 @@ Limpe o filtro de exibição ou ajuste o filtro para mostrar todas as linhas ant
     <message>
         <source>save canceled</source>
         <translation>salvamento cancelado</translation>
-    </message>
-    <message>
-        <source>could not create the backup file %1</source>
-        <translation>não foi possível criar o arquivo de backup %1</translation>
     </message>
     <message>
         <source>cannot write %1</source>

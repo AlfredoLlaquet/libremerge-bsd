@@ -26,7 +26,7 @@ if [ ! -x "$QMAKE" ]; then
   echo "ERROR: no Qt at $QT_PREFIX (see packaging/linux/build_qt.sh)" >&2
   exit 1
 fi
-export VERSION="1.6.0"
+export VERSION="1.7.0"
 
 mkdir -p "$WORK"
 cd "$WORK"
@@ -131,6 +131,15 @@ if [ ! -f AppDir/usr/plugins/imageformats/libqsvg.so ]; then
   echo "ERROR: no SVG image plugin; rebuild Qt with packaging/linux/build_qt.sh" >&2
   exit 1
 fi
+# .pdf files open through the distribution's Qt PDF image plugin, when it
+# is installed (app/SystemPdfPlugin.cpp): the AppImage carries no PDF
+# module. That plugin's libQt6Pdf links QtNetwork, and the distribution's
+# QtNetwork, built against its own QtCore, does not run on this Qt: the
+# AppImage carries this Qt's, which LibreMerge loads before the plugin.
+# Nothing else links it, so linuxdeploy leaves it out by itself; its
+# RUNPATH is $ORIGIN already, and of what it links, Qt's, brotli and zstd
+# are in usr/lib and the rest is the system's
+cp -L "$("$QMAKE" -query QT_INSTALL_LIBS)/libQt6Network.so.6" AppDir/usr/lib/
 
 # Qt's own strings (dialog buttons, text-field context menus) come from
 # qtbase_<lang>.qm, which build_qt.sh compiles into the Qt prefix; the

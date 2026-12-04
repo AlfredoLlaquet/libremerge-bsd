@@ -711,13 +711,15 @@ bool ImageCompareView::savePane(int pane, QString *error)
 		}
 	}
 
-	// optional .bak backup, same setting the text compare honors
-	if (lm::setting(QStringLiteral("Backup/FileCompare"), true).toBool()
-		&& QFile::exists(target))
+	// CImgMergeFrame::DoFileSave's CreateBackup, as Options > Backup
+	// Files says. Upstream saves even when the answer to its question
+	// after a failed backup is No; here No leaves the file as it is, as
+	// in the other comparisons
+	if (!lm::createBackup(this, false, target))
 	{
-		const QString bak = target + QStringLiteral(".bak");
-		QFile::remove(bak);
-		QFile::copy(target, bak);
+		if (error != nullptr)
+			*error = tr("Saving cancelled.");
+		return false;
 	}
 
 	if (!m_buffer->SaveImageAs(pane, target.toStdWString().c_str()))
@@ -948,6 +950,11 @@ QSize ImageCompareView::imageSizeForTest(int pane) const
 	return QSize(m_buffer->GetImageWidth(pane), m_buffer->GetImageHeight(pane));
 }
 
+QWidget *ImageCompareView::paneForTest(int pane) const
+{
+	return m_panes[pane];
+}
+
 int ImageCompareView::pageCountForTest(int pane) const
 {
 	return m_buffer->GetPageCount(pane);
@@ -1157,6 +1164,11 @@ void ImageCompareView::scrollAllTo(int x, int y, bool force)
 	m_syncingScroll = false;
 	if (m_diffMap != nullptr)
 		m_diffMap->update();
+}
+
+void ImageCompareView::focusActivePane()
+{
+	m_panes[m_activePane]->setFocus();
 }
 
 void ImageCompareView::setActivePane(int pane)

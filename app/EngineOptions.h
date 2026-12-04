@@ -108,9 +108,10 @@ void copyLineFilters(LineFiltersList *into);
 void copySubstitutionFilters(SubstitutionFiltersList *into);
 void saveLineFilters(bool enabled, const LineFiltersList &list);
 void saveSubstitutionFilters(const SubstitutionFiltersList &list);
-/** Read the filters from the saved settings again, the old
-    "LineFilters/List" layout included (for tests). */
-void reloadFiltersForTest();
+/** Read the line and the substitution filters from the saved settings
+    again, the old "LineFilters/List" layout included: after an import of
+    options, and for tests. */
+void reloadFilters();
 
 /** How a folder comparison decides two files are equal: a COMPARE_TYPE
     from CMP_CONTENT (Full Contents) to CMP_EXISTENCE, WinMerge's
@@ -131,6 +132,10 @@ void useCompareMethod(int method);
 /** "Use Recycle Bin" (OPT_USE_RECYCLE_BIN): what a folder comparison
     deletes or writes over goes to the Trash, else it is gone. */
 bool useRecycleBin();
+/** Move the backup switch of LibreMerge up to 1.6 to WinMerge's
+    Backup/EnableFile in the saved settings, as the start does (for
+    tests). */
+void migrateBackupSwitchForTest();
 /** The external editor's default (OPT_EXT_EDITOR_CMD, upstream's
     Notepad): the platform's own way to open a text file in an editor. */
 QString defaultExternalEditor();

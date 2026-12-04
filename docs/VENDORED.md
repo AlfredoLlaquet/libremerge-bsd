@@ -3,11 +3,7 @@
 LibreMerge vendors the comparison engine of **WinMerge**.
 
 - **Origin repository:** https://github.com/WinMerge/winmerge
-- **Commit:** `94a7a3fc5efee0f8b45d08a354299453509467b5` (master, 2026-10-17)
-- **Files taken from later commits** (each as upstream has it there, the local changes below kept):
-  - `engine/Src/DiffList.{cpp,h}` at `2f609e631` (2026-11-03): significant and ignored difference counts (#3649) and the difference of a significant index (#3754)
-  - `engine/Src/TreeSitterParser.{cpp,h}` at `29ede74ed` (2026-10-23): overlapping highlight captures resolved as intervals (#3718), merged into the port
-  - `engine/Externals/winimerge/src/WinIMergeLib/ImgMergeBuffer.hpp` at winimerge `10e78f722` (the commit WinMerge pins since `616ab15b7`, 2026-10-25): undo of a paste (#41) and the destination canvas extended to copy a whole difference (#42); upstream's file now ends its lines in LF
+- **Commit:** `f2f5ef1e8475a44f572550e348ef8a1f9b8f368d` (master, 2026-11-30)
 - **License of vendored code:** GPL-2.0-or-later (original SPDX headers preserved in every file). `Externals/xdiff` is LGPL-2.1 (from git's LibXDiff fork). `Src/diffutils` is GPLv2+ (© Free Software Foundation).
 - **LibreMerge as a whole:** GPL-3.0-or-later (a valid downstream license of GPL-2.0-or-later + compatible with Qt 6 / LGPLv3).
 
@@ -23,9 +19,10 @@ LibreMerge vendors the comparison engine of **WinMerge**.
 | `engine/Src/Common/` | `Src/Common/` | Portable utilities: `unicoder`, `UnicodeString`, `UniFile`, `paths`, `OptionsMgr`/`IniOptionsMgr`, `charsets`, `TempFile` support |
 | `tests/` | `Testing/GoogleTest/` | Upstream unit tests for the engine + `TestData/` |
 | `engine/Externals/crystaledit/editlib/` | `Externals/crystaledit/editlib/` | The editor's language definitions (`TextDefinition`), its built-in parsers and `SyntaxColors` (the editor's colors and their defaults) |
+| `tests/SyntaxParsers/CobolParser_test.cpp` | `Externals/crystaledit/test/cobolTests.cpp` | The COBOL parser's test, moved from Visual Studio's framework to GoogleTest |
 | `ColorSchemes/` | `ColorSchemes/` | WinMerge's seven color schemes (Options > Colors > Color Schemes), byte for byte; `VS Dark.ini` is rkodey's [winmerge-visual-studio-dark](https://github.com/rkodey/winmerge-visual-studio-dark), as WinMerge ships it |
 | `engine/Externals/tree-sitter/` | `Externals/tree-sitter/` | [Tree-sitter](https://github.com/tree-sitter/tree-sitter)'s runtime, 0.25.10, as WinMerge vendors it (`lib.c` builds it) — MIT, its Unicode headers under ICU's license |
-| `engine/Externals/winimerge/src/WinIMergeLib/` | [WinMerge/winimerge](https://github.com/WinMerge/winimerge) `src/WinIMergeLib/` @ `da639cdf` (the commit WinMerge pins) | Image-compare core: `ImgDiffBuffer.hpp` (block diff, overlay, blink, wipe), `ImgMergeBuffer.hpp` (copy diff, undo, save), `Diff.hpp` (embedded xdiff for insertion/deletion alignment) — GPL-2.0-or-later |
+| `engine/Externals/winimerge/src/WinIMergeLib/` | [WinMerge/winimerge](https://github.com/WinMerge/winimerge) `src/WinIMergeLib/` @ `10e78f722` (the commit WinMerge pins) | Image-compare core: `ImgDiffBuffer.hpp` (block diff, overlay, blink, wipe), `ImgMergeBuffer.hpp` (copy diff, undo, save), `Diff.hpp` (embedded xdiff for insertion/deletion alignment) — GPL-2.0-or-later |
 
 The WinIMerge image wrapper (`image.hpp`, FreeImagePlus-based) and
 `ImgConverter.hpp` (WIC/Direct2D/GDI+, Windows-only) are **not** vendored;
@@ -162,10 +159,10 @@ comment, which Qt Linguist shows next to it:
 
 | Catalog | WinMerge's, unchanged | Fitted | LibreMerge's own | Left in English upstream | Changed in review |
 |---|---|---|---|---|---|
-| German | 803 | 212 | 260 | 3 | 3 |
-| Spanish | 791 | 222 | 258 | 10 | 0 |
-| Catalan | 464 | 217 | 260 | 340 | 0 |
-| French | 801 | 235 | 242 | 3 | 0 |
+| German | 823 | 211 | 256 | 0 | 3 |
+| Spanish | 808 | 221 | 254 | 10 | 0 |
+| Catalan | 481 | 216 | 256 | 340 | 0 |
+| French | 821 | 234 | 238 | 0 | 0 |
 
 The texts WinMerge's translators wrote stay as they are, the odd ones
 included: a text follows WinMerge's wording until a review says
@@ -201,6 +198,10 @@ says so in a comment:
   `CMergeApp::LoadAndOpenProjectFile`) leaves "Ignore Missing Trailing
   EOL" and "Ignore Line Breaks" out of both, so what the menu or the
   project said of them never reached the comparison.
+- Copy Filename, in the menu of the path bar over the panes, takes what
+  follows the last slash of the pane's path. Upstream
+  (`CFilepathEdit::OnContextMenuSelected`) looks for a backslash first,
+  which is part of a name here: of `a\b.txt` it would copy `b.txt`.
 - A custom temp folder (Options > System) that is left empty, or cannot
   be made, leaves the system's in use. Upstream (`CMergeApp::SetupTempPath`)
   joins this run's folder to the empty path, a folder relative to

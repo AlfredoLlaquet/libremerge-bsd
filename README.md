@@ -1,8 +1,8 @@
 # LibreMerge for FreeBSD and OpenBSD
 
-LibreMerge is a graphical tool for comparing and merging files and folders. In this repository you will find independently maintained ports for FreeBSD and OpenBSD.
-
 Created and directed by **Alfredo Llaquet-Alsina**. Implemented by **ChatGPT**.
+
+LibreMerge is a graphical tool for comparing and merging files and folders. In this repository you will find independently maintained ports for FreeBSD and OpenBSD.
 
 ## Install from a FreeBSD package
 
@@ -168,6 +168,17 @@ From the same top-level directory, reinstall with root privileges. Then reopen `
 su root -c 'cmake --install build'
 ```
 
+## Compare files or folders
+
+Start LibreMerge from the applications menu. Select the left and right files or folders and choose **Compare**. You can also open a comparison directly from a terminal:
+
+```sh
+libremerge left.txt right.txt
+libremerge old-folder new-folder
+```
+
+In a file comparison, press **F8** for the next difference. Use **Merge → Copy to Right** or **Copy to Left** to copy the selected change, then save the edited file. By default, saving creates a `.bak` copy beside the original. **Options → Backup Files** controls the location, naming, and whether folder comparisons also create backups. For a folder comparison, open a changed file from the results to review its differences.
+
 ## Run the automated tests (optional)
 
 After building on either system, you can run CTest as your regular user from the `build` directory inside your clone. It checks the comparison engine and image merging, including file and folder comparisons, filters, and how dates are interpreted in your local time zone.
@@ -196,7 +207,13 @@ On **OpenBSD 8.0 amd64**, the automated checks cover building and installing fro
 
 Alfredo Llaquet-Alsina is a BSD enthusiast and a writer. His literary work is freely available at [www.TheCrumbs.org](https://www.thecrumbs.org/).
 
-<br><br>
+## Nerd Section
+
+The BSD application combines LibreMerge’s Qt 6 interface with the WinMerge comparison engine. This checkout integrates [upstream LibreMerge 1.7.0](https://github.com/iagodpassos/libremerge/tree/f17bda7b680d61f1b114adb854b03957e4471cab). Its COBOL parser builds with the other Crystal Edit parsers. The optional loader that searches Linux distributions for a Qt PDF plugin is compiled only on Linux.
+
+FreeBSD builds a native package for each supported major ABI. OpenBSD builds against the 8.0 release ports tree with a private Poco Foundation and SQLite Lemon. The [OpenBSD port guide](packaging/openbsd/README.md) covers offline builds and packaging. The [component notices](docs/VENDORED.md) identify bundled sources and licenses. The [repository guide](BETTER_AGENTS.md) maps the source tree and records the BSD adaptations, build rules, and release procedure.
+
+The [FreeBSD workflow](.github/workflows/freebsd.yml) and [OpenBSD workflow](.github/workflows/openbsd.yml) build from source, exercise the installed application under X11, check the saved merge and backup against the original fixtures, and test fresh package installations and upgrades. Their build artifacts supply the release packages and corresponding sources.
 
 Everything below the horizontal rule is the [upstream LibreMerge](https://github.com/iagodpassos/libremerge) README, reproduced verbatim from the revision used by this fork. Its download and installation instructions describe the upstream macOS and Linux releases.
 
@@ -222,16 +239,16 @@ LibreMerge reuses the battle-tested comparison engine of [WinMerge](https://winm
 - **Archive comparison** (zip, 7z, tar and compressed tar, plus single-file gz/bz2/xz/zst): archives extract to temporary folders and open as a folder comparison, WinMerge style, against another archive or a plain folder, 2- or 3-way, with nested archives unwrapped automatically
 - **Diff pane** showing the current difference per file, WinMerge's path bar over each pane in every comparison (copy the path or the file name, edit the caption or the path in place, open another file, the clipboard or a recent file in the pane), per-pane status bars (line/column, encoding, EOL), and WinMerge's **location pane**: the whole comparison at a glance, a click or a drag to move through it, and its menu with Go to Line and moved blocks; Edit > Go to (Ctrl+G) reaches a line of any file or a difference by its number
 - **CSV/TSV table comparison** (2-way and 3-way) as side-by-side grids: cell editing (F2 or start typing) with undo, a cell edited as its line has it as in WinMerge's text: a delimiter typed parts the cell, a line break (Shift+Enter or Alt+Enter) the row, Backspace at a cell's start and Delete at its end join it to the one before or after, copies of whole differences, of the selected cells or of the selected rows, from the Merge menu or a cell's context menu (with Select Line Difference, F4, going cell by cell, a difference's text to the clipboard with Ctrl+1, 2 and 3, the filters and File > Convert Line Endings to), cell-level difference highlighting, quoted fields (a quoted cell may run over several lines), first-row headers, columns left out of the comparison from the header's menu (in every file or in one, as WinMerge's Ignore This Column), and WinMerge's Options > Compare > Table to pick the files that open as tables (CSV, TSV or a delimiter of your own, by file pattern) with their delimiter and quote character
-- **Image comparison** (2-way and 3-way) with WinMerge's own image-diff engine: block-level pixel differences with adjustable block size and color-distance threshold, insertion/deletion detection for shifted rows/columns, XOR and alpha-blend overlays, blink mode, wipe and rectangle-select dragging, multi-page navigation (animated GIF, multi-page TIFF, saved back with their pages and an animation's delays, as WinMerge does), rotation/flips, copy between sides with undo, and a clickable difference minimap; WinMerge's Options > Compare > Image picks the image files by pattern and can compare images by their pixels in folder comparisons too; SVG files compare as pictures too, and PDF files page by page on macOS (add *.svg or *.pdf from the patterns' drop-down, as in WinMerge), drawn at Image > Vector Image Scaling and saved back as PNG
+- **Image comparison** (2-way and 3-way) with WinMerge's own image-diff engine: block-level pixel differences with adjustable block size and color-distance threshold, insertion/deletion detection for shifted rows/columns, XOR and alpha-blend overlays, blink mode, wipe and rectangle-select dragging, multi-page navigation (animated GIF, multi-page TIFF, saved back with their pages and an animation's delays, as WinMerge does), rotation/flips, copy between sides with undo, and a clickable difference minimap; WinMerge's Options > Compare > Image picks the image files by pattern and can compare images by their pixels in folder comparisons too; SVG files compare as pictures too, and PDF files page by page, on macOS and, with the distribution's Qt PDF image plugin installed, on Linux (add *.svg or *.pdf from the patterns' drop-down, as in WinMerge), drawn at Image > Vector Image Scaling and saved back as PNG
 - **Binary comparison** (2-way and 3-way), after WinMerge's hex view: the files as hex dumps side by side, each byte that differs at the same offset colored, next and previous difference, the selected bytes or all of them copied across, and the editing of the hex editor WinMerge embeds (overwrite or insert, by hex digit or by character, Cut, Copy and Paste, Find and Replace in Frhed's special syntax, Go to offset) with one undo history for the panes. Binary files and WinMerge's binary file patterns open it, and Options > Compare > Binary holds the editor's settings
 - **WinMerge's filters**: Tools > Filters with its three pages, file filters (one global folder filter with masks, expressions and presets, picked from the selection screen and built with the "=" helper menu), line filters (regular expressions that mark matching differences as trivial) and substitution filters; a **display filter bar** in the folder window (by comparison result, or per column) and in the file and table windows (hide the lines a text or a line expression does not match, with the "=" menu to build one); and **moved block detection**
 - **Find and Replace** in the compare panes with WinMerge's own dialogs: whole word, match case, regular expressions (their groups in the replacement), Replace All in a selection, F3 to search again, every occurrence of the text marked, and the Marker dialog for texts of your own marked in three colors
-- **Syntax highlighting** as WinMerge colors files: its own parsers for 47 languages and Tree-sitter grammars for 23, the built-in parsers first by default (YAML, TOML, Markdown, TypeScript and properties files then come from Tree-sitter) or in the order picked in Options > Editor; WinMerge's View > Syntax Highlight and the status bar's syntax column choose the language by hand, of every pane or of one, and its Options > Editor > Syntax sets the extensions each language opens by; "Ignore comment differences" knows the comments of all of them, by the language chosen
+- **Syntax highlighting** as WinMerge colors files: its own parsers for 48 languages and Tree-sitter grammars for 23, the built-in parsers first by default (YAML, TOML, Markdown, TypeScript and properties files then come from Tree-sitter) or in the order picked in Options > Editor; WinMerge's View > Syntax Highlight and the status bar's syntax column choose the language by hand, of every pane or of one, and its Options > Editor > Syntax sets the extensions each language opens by; "Ignore comment differences" knows the comments of all of them, by the language chosen
 - **WinMerge's color schemes** (Default, Modern, Solarized Light, VS Dark, Midnight, Solarized Dark, Twilight), one for the light mode and one for the dark, with the mode light, dark or following the system (on Linux, the dark style of GNOME and KDE, picked up as you switch it), every color of them changed on WinMerge's Colors pages (Differences, Syntax, Text, Markers, Folder Compare, System), and schemes of your own saved from the current colors, under Options > Colors; **English, Spanish, Catalan, French, German and Brazilian Portuguese** interface following the system language
 - Drag & drop files or folders onto the window or the Dock icon; a WinMerge-style "Select Files or Folders" screen with history, paths verified as you type, auto completion, read-only flags and swap, the compare options at hand on the Options button's arrow, and Compare's arrow to open files as text, table, binary, image or archive; a single file opens against a snapshot of itself, to review your own edits
 - **WinMerge project files** (`.WinMerge`, in WinMerge's own format): File > Open Project (Ctrl+J, ⌘J on the Mac) opens every comparison a project holds, with its read-only sides, descriptions, filter, subfolders, compare options and hidden items, and the recent projects are listed in the File menu; File > Save Project saves the comparison in front, and the selection screen loads and saves projects too; Options > Project picks which items opening, loading and saving take
 - Comparison options carried over from WinMerge: ignore whitespace/case/blank lines/EOL/numbers, diff algorithm selection (Myers, minimal, patience, histogram)
-- An **Options dialog laid out like WinMerge's**, with its General settings (close with Esc, preserve file times on save, verify paths, auto completion, reload of files changed by other applications), its Compare page (whitespace, case, blank lines, EOL, numbers, codepage and comment differences, moved blocks, indent heuristic, diff algorithm), its Message Boxes page, where notices such as "files are identical" can be hidden and brought back, its System page (deletes to the Trash or for good, the external editor that Open > With External Editor and Ctrl+Alt+E open files in, where user data and filters go, the temp folder), and its Codepage page: the codepage files without a BOM read and save in (the system's UTF-8, the interface language's or a custom one), HTML/XML/.rc files read by the charset they declare, and an encoding detector (ICU's, where WinMerge has Windows' mlang)
+- An **Options dialog laid out like WinMerge's**, with its General settings (close with Esc, preserve file times on save, verify paths, auto completion, reload of files changed by other applications), its Compare page (whitespace, case, blank lines, EOL, numbers, codepage and comment differences, moved blocks, indent heuristic, diff algorithm), its Message Boxes page, where notices such as "files are identical" can be hidden and brought back, its System page (deletes to the Trash or for good, the external editor that Open > With External Editor and Ctrl+Alt+E open files in, where user data and filters go, the temp folder), its Backup Files page (a backup of what a save or a folder copy writes over, next to the file or in a folder of its own, named with .bak, the time or both), and its Codepage page: the codepage files without a BOM read and save in (the system's UTF-8, the interface language's or a custom one), HTML/XML/.rc files read by the charset they declare, and an encoding detector (ICU's, where WinMerge has Windows' mlang); Import and Export read and write the options in a file of WinMerge's format, so the ones both have carry over from one to the other
 
 | Dark theme | Folder comparison |
 | --- | --- |
@@ -300,7 +317,9 @@ brew install --cask iagodpassos/tap/libremerge
 
 **Arch Linux**: an AUR package is on the way. Meanwhile, `packaging/aur/PKGBUILD` on the `main` branch builds and installs the latest release with `makepkg -si`; the copy inside a release tag still points to the version before it, as it is updated right after each release is tagged. To try what is on `main` before it is released, `packaging/aur-git/PKGBUILD` builds the branch itself (as `libremerge-git`, in place of `libremerge`).
 
-Other formats (native .deb packages, Flatpak) come back if there is demand — open an issue if you need one and it moves up the list.
+**Flatpak**: [`packaging/flatpak`](packaging/flatpak) has a manifest that builds LibreMerge on the KDE runtime, and its README says how to build and install it yourself; LibreMerge is not on Flathub yet.
+
+Native .deb packages come back if there is demand: open an issue if you need them and they move up the list.
 
 ## FreeBSD and OpenBSD
 
@@ -326,7 +345,7 @@ git config --global difftool.libremerge.cmd \
 
 To use it, run `git mergetool` after a conflict: resolve it in the middle pane, save, and close the window. Two notes on the extra files you may see afterwards:
 
-- LibreMerge writes a `.bak` copy next to the file it saves, which is WinMerge's default behavior. Turn it off under Options > Backup Files if you prefer.
+- LibreMerge writes a `.bak` copy next to the file it saves, which is WinMerge's default behavior. Under Options > Backup Files you can turn it off, or keep the backups in a folder of their own.
 - `git mergetool` itself keeps a `.orig` file unless you set `git config --global mergetool.keepBackup false`.
 
 WinMerge's switches work in these commands too: for the merge tool, `-e -u -wl -wr -fm -dl Local -dm Merged -dr Remote` in front of the paths makes Esc close the window, keeps the files out of the recent comparisons, opens the outer panes read-only with the focus on the middle one, and names the three panes.
@@ -349,7 +368,7 @@ Not yet: `-or`, auto-merge (`-al`, `-am`, `-ar`) and plugins; LibreMerge says so
 
 ## Known limitations
 
-- Image comparison: PDF files compare on macOS only (the AppImage carries no Qt PDF module)
+- Image comparison on Linux: PDF files compare only with the distribution's Qt PDF image plugin installed, as the AppImage carries no Qt PDF module of its own: `qt6-image-formats-plugin-pdf` on Debian, Ubuntu and their derivatives, `qt6-webengine` on Arch (an optional dependency of the PKGBUILD). The AppImage cannot load Fedora's or openSUSE's, which those distributions tie to their own Qt version, nor the plugin of a Qt newer than its own (6.12); built from source against the distribution's Qt, LibreMerge takes its plugin there too
 - On GNOME, Ctrl+Alt+Left and Ctrl+Alt+Right (Copy to Left and Advance, Copy to Right and Advance) switch workspaces and never reach LibreMerge; the toolbar buttons and the Merge menu still do it, and these commands leave GNOME's workspace switch on its other keys (Super+Page Up/Down and Super+Alt+Left/Right):
 
   ```sh

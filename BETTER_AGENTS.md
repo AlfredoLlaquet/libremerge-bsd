@@ -51,7 +51,7 @@ The commented original must match the upstream revision currently used by this f
 
 ## Following LibreMerge releases
 
-All changes start on the long-lived `development` branch. Bring it up to date with `main` when needed, test the changes there, and keep the branch after merging. Tailor checks to the change. When Alfredo authorizes implementation through release in one run, ChatGPT carries out the BSD VM tests, fast-forwards `main` to the tested commit, confirms both BSD workflows pass there, and publishes the verified files. Follow the stage boundaries Alfredo sets for other requests.
+All changes start on the long-lived `development` branch. Bring it up to date with `main` when needed, test the changes there, and keep the branch after merging. Tailor checks to the change. When Alfredo authorizes implementation through release in one run, ChatGPT runs the native BSD checks on `development`, publishes the tested commit and its verified assets as an immutable release, then updates the download links on `development`. Finally, fast-forward `main` to that branch. Use `[skip ci]` for a final documentation-only commit when the tested code and packages are identical. Follow the stage boundaries Alfredo sets for other requests.
 
 1. Use `origin` for this fork and `upstream` for `iagodpassos/libremerge`. For each new stable LibreMerge release, fetch its tag and merge it into the fork. Resolve conflicts here and review which BSD patches are still needed.
 2. Before publishing, build and test the merged version in native FreeBSD and OpenBSD virtual machines. Run the CTest suite and application self-tests. Verify that the Qt application launches, compares files and folders, and saves a merge result and its backup. Fix regressions in this fork.
@@ -81,7 +81,7 @@ Install the resulting `.tgz` in a separate VM created from official OpenBSD medi
 
 ### Keeping the README in sync
 
-Maintain the BSD notice at the top of `README.md`. Its opening paragraph introduces LibreMerge and names the independently maintained FreeBSD and OpenBSD ports. Keep the programming credit from “Purpose and name” below that paragraph and the upstream project link in the explanation of the divider. Keep downstream README edits in the notice. Preserve the visible space before the first horizontal rule (`---`) and the blank line after it.
+Maintain the BSD notice at the top of `README.md`. Place the programming credit from “Purpose and name” immediately after the main title. Follow it with the introduction to LibreMerge and its independently maintained FreeBSD and OpenBSD ports. Keep installation and usage instructions above technical details and the upstream project link in the explanation of the divider. Keep downstream README edits in the notice. Preserve the visible space before the first horizontal rule (`---`) and the blank line after it.
 
 Write the notice for people installing, updating, and using LibreMerge. Link directly to the published packages and checksums under `AlfredoLlaquet/libremerge-bsd`. Use the default branch for a new clone and the current tracking branch for source updates (`git pull --ff-only`). Give development downloads and workflow links in project reports. Keep historical test results in their release notes.
 
@@ -93,7 +93,7 @@ On OpenBSD, use `cmake --install build` as root from the top of the checkout. Pu
 
 Place **Compatibility** last, after the optional tests and before Alfredo’s author paragraph. Follow the table of tested versions immediately with the expected compatibility for untested versions.
 
-Keep Alfredo’s author paragraph verbatim immediately before the paragraph explaining the divider. Use a third-level heading, a working link to https://www.thecrumbs.org/, and extra vertical space above and below it.
+Use the repository directive’s verbatim `## About the Author` section immediately before `## Nerd Section`. End the Nerd Section with the explanation of the upstream README and divider.
 
 When integrating an upstream tag or commit, copy the complete `README.md` from that exact revision below the divider. Verify that the text after the divider and its blank line matches the upstream file byte for byte.
 
@@ -101,7 +101,7 @@ When integrating an upstream tag or commit, copy the complete `README.md` from t
 
 LibreMerge as a whole is licensed under **GNU GPL version 3 or later**. Preserve copyright and license notices, retain the notices for bundled components, and identify and date downstream modifications. When distributing a binary, make its complete corresponding source available, including the BSD patches and build scripts used for that release. [License](LICENSE) · [Bundled components and their licenses](docs/VENDORED.md)
 
-Use the package name `libremerge`, a monotonically increasing FreeBSD package version (for example `1.5.0_4` for tag `v1.5.0-bsd.4`), and a distinct filename for each major ABI. Update `packaging/freebsd/release.conf` and the README examples together. Test upgrades with the previously published binary for each ABI. On OpenBSD, use the release’s ports framework and bump the port’s `REVISION` when repackaging the same upstream version. Omit `REVISION` for the first package of a new upstream version. Point the OpenBSD upgrade test at the previous published tag, source commit, package name, and SHA-256 in `packaging/openbsd/ci/previous.conf`.
+Use the package name `libremerge`, a monotonically increasing FreeBSD package version (for example `1.5.0_4` for tag `v1.5.0-bsd.4`), and a distinct filename for each major ABI. Set the candidate version in `packaging/freebsd/release.conf` before testing. Update the public download links and corresponding README commands after publication. Test upgrades with the previously published binary for each ABI. On OpenBSD, use the release’s ports framework and bump the port’s `REVISION` when repackaging the same upstream version. Omit `REVISION` for the first package of a new upstream version. Point the OpenBSD upgrade test at the previous published tag, source commit, package name, and SHA-256 in `packaging/openbsd/ci/previous.conf`.
 
 Take the two tested FreeBSD packages, the complete FreeBSD source archive and `SHA256SUMS` from the verified run’s `libremerge-FreeBSD-amd64` artifact. Take the tested OpenBSD package, its corresponding source archive and native `SHA256` from the matching `libremerge-OpenBSD-8.0-amd64` artifact for the same commit. The FreeBSD source includes the build scripts, BSD changes, license notices and grammar distfiles. For an offline FreeBSD grammar build from the unpacked source, pass `-DLM_TREE_SITTER_DOWNLOAD_DIR="$PWD/distfiles"` at configure time. The OpenBSD archive also supplies the sources used for its private Poco Foundation and SQLite Lemon builds.
 
@@ -133,6 +133,7 @@ Update this file whenever a new project decision is made, an existing decision c
 | Nov 27, 2026 | Merged upstream LibreMerge 1.6.0 (`ba46080`). Tag `v1.6.0-bsd.1` uses FreeBSD package version `1.6.0_1` and OpenBSD package name `libremerge-1.6.0`. Both upgrade tests start from `v1.5.0-bsd.4`. | [ba46080](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/ba460801d54bc492b6230aa7eb060d11859bea60), [7124c3c](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/7124c3c8db3e92c230e99dcfd59ceb062c0d4c51) |
 | Nov 30, 2026 | `development` and `main` began at the same commit. On `development`, the GitHub Repository Documentation directive moved the working rules into `BETTER_AGENTS.md`, added the history, decision record, and file map, and made `AGENTS.md` the one-line pointer. | Starting commit [7124c3c](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/7124c3c8db3e92c230e99dcfd59ceb062c0d4c51). The two root guides record this change. |
 | Dec 4, 2026 | Updated the guide’s opening paragraph to match the current repository directive. Documentation-only promotion to `main` requested without running workflows or publishing a release; use `[skip ci]` for the promotion commit. | Documentation-only changes on `development`, including [1ae654f](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/1ae654f1e565ce48aeafb64af5ba38419e67f07b). |
+| Dec 4, 2026 | Merged the 13 upstream commits through 1.7.0. Set the first BSD package versions to FreeBSD `1.7.0_1` and OpenBSD `1.7.0`. Pin upgrades to the published 1.6.0 binaries and the previous OpenBSD source commit. The new backup and settings round-trip self-tests run on both BSDs. Upstream already limits its distribution-specific PDF loader to Linux. | [Upstream 1.7.0](https://github.com/iagodpassos/libremerge/commit/f17bda7b680d61f1b114adb854b03957e4471cab), [previous BSD release](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/tag/v1.6.0-bsd.1). |
 
 ## How decisions change the repository
 
@@ -150,7 +151,7 @@ When a decision changes, record what changed and why in the history and revise t
 
 ## Repository file map
 
-The map accounts for 1,263 tracked paths, including four symbolic links. Each file has its own link. Related headers and implementations appear together with their component’s purpose.
+The map accounts for 1,270 tracked paths, including four symbolic links. Each file has its own link. Related headers and implementations appear together with their component’s purpose.
 
 [Repository and GitHub](#repository-and-github) · [Documentation and presets](#documentation-and-presets) · [BSD builds and packages](#bsd-builds-and-packages) · [Other packaging and desktop integration](#other-packaging-and-desktop-integration) · [Qt application](#qt-application) · [Translations and folder comparison icons](#translations-and-folder-comparison-icons) · [Comparison engine](#comparison-engine) · [Engine utilities and comparison backends](#engine-utilities-and-comparison-backends) · [POSIX compatibility](#posix-compatibility) · [GNU diff and xdiff](#gnu-diff-and-xdiff) · [Crystal Edit](#crystal-edit) · [Tree-sitter and WinIMerge](#tree-sitter-and-winimerge) · [Test programs and harness](#test-programs-and-harness) · [Project and encoding fixtures](#project-and-encoding-fixtures) · [Directory comparison fixtures](#directory-comparison-fixtures)
 
@@ -292,7 +293,7 @@ The Qt front end owns windows and panes, delegates comparisons to the engine, an
 | [FileFilterCombo.h](app/FileFilterCombo.h), [FileFilterCombo.cpp](app/FileFilterCombo.cpp) | Validates file masks and filter expressions as they are entered in the combo box. |
 | [FileFilterMenu.h](app/FileFilterMenu.h), [FileFilterMenu.cpp](app/FileFilterMenu.cpp) | Builds the menu that edits file masks and folder filter conditions. |
 | [FileFilters.h](app/FileFilters.h), [FileFilters.cpp](app/FileFilters.cpp) | Manages the active file filter and the preset or user-defined filters it can reference. |
-| [FileOps.h](app/FileOps.h), [FileOps.cpp](app/FileOps.cpp) | Copies, overwrites, and removes filesystem items, including recoverable desktop Trash operations. |
+| [FileOps.h](app/FileOps.h), [FileOps.cpp](app/FileOps.cpp) | Copies, overwrites, and removes filesystem items, including configurable pre-save backups and recoverable desktop Trash operations. |
 | [FilepathEdit.h](app/FilepathEdit.h), [FilepathEdit.cpp](app/FilepathEdit.cpp) | Displays and edits a pane’s path and caption and provides their context menu. |
 | [FilterConditionDialog.h](app/FilterConditionDialog.h), [FilterConditionDialog.cpp](app/FilterConditionDialog.cpp) | Builds a filter condition from a property, comparison operator, and values. |
 | [FiltersDialog.h](app/FiltersDialog.h), [FiltersDialog.cpp](app/FiltersDialog.cpp) | Edits file, line, and substitution filter settings. |
@@ -315,9 +316,11 @@ The Qt front end owns windows and panes, delegates comparisons to the engine, an
 | [main.cpp](app/main.cpp) | Starts Qt and dispatches comparisons, command-line modes, and application self-tests. |
 | [MainWindow.h](app/MainWindow.h), [MainWindow.cpp](app/MainWindow.cpp) | Owns the top-level Qt window, commands, menus, toolbars, and comparison tabs. |
 | [MatchInsideDialog.h](app/MatchInsideDialog.h), [MatchInsideDialog.cpp](app/MatchInsideDialog.cpp) | Builds pairs of line expressions that select the inside or outside of matching ranges. |
+| [MemoryOptions.h](app/MemoryOptions.h) | Records typed options and their save order in memory for settings import and export. |
 | [MessageBoxes.h](app/MessageBoxes.h), [MessageBoxes.cpp](app/MessageBoxes.cpp) | Manages prompts that can be suppressed and the saved responses used afterward. |
 | [NewComparisonView.h](app/NewComparisonView.h), [NewComparisonView.cpp](app/NewComparisonView.cpp) | Implements the selection screen for comparison paths, file types, and options. |
 | [OptionsDialog.h](app/OptionsDialog.h), [OptionsDialog.cpp](app/OptionsDialog.cpp) | Presents and applies LibreMerge preferences. |
+| [OptionsFile.h](app/OptionsFile.h), [OptionsFile.cpp](app/OptionsFile.cpp) | Imports and exports WinMerge-compatible INI files for engine and application options. |
 | [PaneSearch.h](app/PaneSearch.h), [PaneSearch.cpp](app/PaneSearch.cpp) | Connects Find, Replace, selection, and highlighting to an individual text comparison pane. |
 | [PopupList.h](app/PopupList.h), [PopupList.cpp](app/PopupList.cpp) | Displays a selectable popup list at a field or button. |
 | [PortalAppearance.h](app/PortalAppearance.h), [PortalAppearance.cpp](app/PortalAppearance.cpp) | Reads and follows the Linux desktop portal’s light or dark preference. |
@@ -328,6 +331,7 @@ The Qt front end owns windows and panes, delegates comparisons to the engine, an
 | [StarPrompt.h](app/StarPrompt.h), [StarPrompt.cpp](app/StarPrompt.cpp) | Manages the optional prompt to star the project. |
 | [SubeditList.h](app/SubeditList.h), [SubeditList.cpp](app/SubeditList.cpp) | Implements an editable list with per-cell text and wildcard editors. |
 | [SyntaxHighlighter.h](app/SyntaxHighlighter.h), [SyntaxHighlighter.cpp](app/SyntaxHighlighter.cpp) | Applies syntax coloring to the text in a comparison pane. |
+| [SystemPdfPlugin.h](app/SystemPdfPlugin.h), [SystemPdfPlugin.cpp](app/SystemPdfPlugin.cpp) | Finds a compatible system Qt PDF image plugin for Linux builds. |
 | [TableCompareView.h](app/TableCompareView.h), [TableCompareView.cpp](app/TableCompareView.cpp) | Displays and compares delimited tables and handles table merge actions. |
 | [TableFiles.h](app/TableFiles.h), [TableFiles.cpp](app/TableFiles.cpp) | Selects table file patterns and resolves separator, quote, and related parsing options. |
 | [TextMarkerDialog.h](app/TextMarkerDialog.h), [TextMarkerDialog.cpp](app/TextMarkerDialog.cpp) | Edits the named text markers used to highlight matches. |
@@ -578,6 +582,7 @@ The built-in highlighter uses these language definitions, line parsers, keyword 
 | [parsers/autoit.cpp](engine/Externals/crystaledit/editlib/parsers/autoit.cpp) | Tokenizes AutoIt lines for the built-in syntax highlighter. |
 | [parsers/basic.cpp](engine/Externals/crystaledit/editlib/parsers/basic.cpp) | Tokenizes BASIC lines for the built-in syntax highlighter. |
 | [parsers/batch.cpp](engine/Externals/crystaledit/editlib/parsers/batch.cpp) | Tokenizes Windows batch lines for the built-in syntax highlighter. |
+| [parsers/cobol.cpp](engine/Externals/crystaledit/editlib/parsers/cobol.cpp) | Parses COBOL source for syntax coloring. |
 | [parsers/cplusplus.cpp](engine/Externals/crystaledit/editlib/parsers/cplusplus.cpp) | Tokenizes C and C++ lines for the built-in syntax highlighter. |
 | [parsers/crystallineparser.h](engine/Externals/crystaledit/editlib/parsers/crystallineparser.h) | Declares the built-in line parsers, shared keyword helpers, and parsing state. |
 | [parsers/csharp.cpp](engine/Externals/crystaledit/editlib/parsers/csharp.cpp) | Tokenizes C# lines for the built-in syntax highlighter. |
@@ -720,6 +725,7 @@ The test CMake file specifies which source files are compiled on each platform. 
 | [StringDiffs/stringdiffs_test_bytelevel.cpp](tests/StringDiffs/stringdiffs_test_bytelevel.cpp) | Checks inline difference ranges with byte-level comparison enabled. |
 | [SubstitutionList/SubstitutionList_test.cpp](tests/SubstitutionList/SubstitutionList_test.cpp) | Checks substitutions applied to input text before comparison. |
 | [support/test_main.cpp](tests/support/test_main.cpp) | Starts GoogleTest and supplies an in-memory options manager to the engine. |
+| [SyntaxParsers/CobolParser_test.cpp](tests/SyntaxParsers/CobolParser_test.cpp) | Checks COBOL token colors, comments, and parser state. |
 | [TimeSizeCompare/TimeSizeCompare_test.cpp](tests/TimeSizeCompare/TimeSizeCompare_test.cpp) | Checks classification by modification time and file size. |
 | [TreeSitter/TreeSitterParser_test.cpp](tests/TreeSitter/TreeSitterParser_test.cpp) | Tests grammar loading, UTF-8 positions, highlights, predicates, incremental edits, and comment detection. |
 | [unicoder/unicoder_test.cpp](tests/unicoder/unicoder_test.cpp) | Checks Unicode encoding conversion and byte handling. |

@@ -192,11 +192,11 @@ All packages listed here are for **amd64** (64-bit Intel or AMD). Choose the pac
 
 On **OpenBSD 8.0 amd64**, the automated checks cover building and installing from source, installing the ports-built `.tgz` on a fresh system, and comparing and merging files in both installations. An OpenBSD binary package is specific to its release and architecture.
 
-<br>
+## About the Author
 
-### Alfredo Llaquet-Alsina is not only a BSD enthusiast, but also a writer. Please visit [www.TheCrumbs.org](https://www.thecrumbs.org/) and take a look at his work, free for everyone.
+Alfredo Llaquet-Alsina is a BSD enthusiast and a writer. His literary work is freely available at [www.TheCrumbs.org](https://www.thecrumbs.org/).
 
-<br>
+<br><br>
 
 Everything below the horizontal rule is the [upstream LibreMerge](https://github.com/iagodpassos/libremerge) README, reproduced verbatim from the revision used by this fork. Its download and installation instructions describe the upstream macOS and Linux releases.
 

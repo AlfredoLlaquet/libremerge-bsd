@@ -1,4 +1,4 @@
-In this file, the assistant must maintain the change history, record the decisions made, keep an up-to-date map of all repository files explaining their purpose, explain the directives to be followed, and document how new decisions translate into new or updated directives and files. This documentation file can grow as much as convenience requires.
+In this file, the agents must maintain the change history, record the decisions made, keep an up-to-date map of all repository files explaining their purpose, explain the directives to be followed, and document how new decisions translate into new or updated directives and files. This documentation file can grow as much as convenience requires.
 
 # LibreMerge for FreeBSD and OpenBSD — Project Purpose and Working Rules
 
@@ -132,6 +132,7 @@ Update this file whenever a new project decision is made, an existing decision c
 | Nov 26, 2026 | Adopted `LM4BSD` markers for both operating systems, updated project links for the renamed fork, and prepared `v1.5.0-bsd.4` with source and binary upgrade coverage. | [ef83620](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/ef836207f18f0f7bf55ff91bf83fc2ef70702db0), [83dcd04](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/83dcd0496d1f7ff36ec241781e31f94bccc44830), [4b78496](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/4b7849643e2272b834d6e91137c14a5baafb5b2d) |
 | Nov 27, 2026 | Merged upstream LibreMerge 1.6.0 (`ba46080`). Tag `v1.6.0-bsd.1` uses FreeBSD package version `1.6.0_1` and OpenBSD package name `libremerge-1.6.0`. Both upgrade tests start from `v1.5.0-bsd.4`. | [ba46080](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/ba460801d54bc492b6230aa7eb060d11859bea60), [7124c3c](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/7124c3c8db3e92c230e99dcfd59ceb062c0d4c51) |
 | Nov 30, 2026 | `development` and `main` began at the same commit. On `development`, the GitHub Repository Documentation directive moved the working rules into `BETTER_AGENTS.md`, added the history, decision record, and file map, and made `AGENTS.md` the one-line pointer. | Starting commit [7124c3c](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/7124c3c8db3e92c230e99dcfd59ceb062c0d4c51). The two root guides record this change. |
+| Dec 4, 2026 | Updated the guide’s opening paragraph to match the current repository directive. Documentation-only promotion to `main` requested without running workflows or publishing a release; use `[skip ci]` for the promotion commit. | Documentation-only changes on `development`, including [1ae654f](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/1ae654f1e565ce48aeafb64af5ba38419e67f07b). |
 
 ## How decisions change the repository
 

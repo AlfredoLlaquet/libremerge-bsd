@@ -145,7 +145,7 @@ Update this file whenever a new project decision is made, an existing decision c
 
 ### Release in progress
 
-The 1.8.0 candidate on `development` uses FreeBSD `1.8.0_1` and OpenBSD `libremerge-1.8.0`. The merge commit containing this checkpoint starts the two native workflows. No known build failure yet. Check both runs for source builds, tests in both time zones, menu creation and migration, clean package installation and upgrades from 1.7.0. Resolve any failures here and retest. Keep `main` and the public download links at 1.7.0 until both workflows pass for the same commit. Verify and publish all seven files as immutable `v1.8.0-bsd.1`, update both installation guides on `development`, then fast-forward `main`.
+The 1.8.0 candidate on `development` uses FreeBSD `1.8.0_1` and OpenBSD `libremerge-1.8.0`. The [merge commit](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/ff99333f743c28364baac5af79a35631d498d020) started [FreeBSD run 48893420518](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/48893420518) and [OpenBSD run 48893420302](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/48893420302). Results are pending. Check both runs for source builds, tests in both time zones, menu creation and migration, clean package installation and upgrades from 1.7.0. Resolve any failures here and retest. Keep `main` and the public download links at 1.7.0 until both workflows pass for the same commit. Verify and publish all seven files as immutable `v1.8.0-bsd.1`, update both installation guides on `development`, then fast-forward `main`.
 
 ## How decisions change the repository
 

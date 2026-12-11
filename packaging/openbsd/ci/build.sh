@@ -56,6 +56,7 @@ su -l lmbuild -c "set -eu
     git config branch.main.merge refs/heads/main
     git config url.file:///home/lmbuild/update-origin.git.insteadOf https://github.com/AlfredoLlaquet/libremerge-bsd.git"
 build_and_install
+test -x /usr/local/share/kio/servicemenus/libremerge.desktop
 su -l lmbuild -c "set -eu
     cd libremerge-bsd
     git remote set-url origin https://github.com/AlfredoLlaquet/libremerge-bsd.git

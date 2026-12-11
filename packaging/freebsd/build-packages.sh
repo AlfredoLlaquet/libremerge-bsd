@@ -30,6 +30,17 @@ su lmbuild -c '
   make -C build -j2
 '
 make -C build install
+# A source upgrade must leave a locally edited Dolphin action alone.
+su lmbuild -c '
+  set -eu
+  stage=$(mktemp -d)
+  menu="$stage/usr/local/share/kio/servicemenus/libremerge.desktop"
+  mkdir -p "$(dirname "$menu")"
+  echo "Local command" > "$menu"
+  DESTDIR="$stage" cmake --install build
+  echo "Local command" | cmp - "$menu"
+  rm -rf "$stage"
+'
 python3 "$scripts/package.py" build "$package_version" "$out/release"
 
 if [ "$abi" = FreeBSD-15-amd64 ]; then

@@ -17,6 +17,7 @@ cd packages/release
 pkg install -y "./$candidate"
 test "$(pkg query '%v' libremerge)" = "$package_version"
 pkg check -dns libremerge
+test ! -e /usr/local/share/kio/servicemenus/libremerge.desktop
 su lmtest -c 'QT_QPA_PLATFORM=offscreen /usr/local/bin/libremerge --version'
 
 pkg delete -y libremerge
@@ -24,6 +25,7 @@ test ! -e /usr/local/bin/libremerge
 cd ../previous
 pkg install -y "./$previous"
 test "$(pkg query '%v' libremerge)" = "$previous_version"
+test -x /usr/local/share/kio/servicemenus/libremerge.desktop
 su lmtest -c 'mkdir -p ~/.config/LibreMerge && printf "[Appearance]\nTheme=dark\n" > ~/.config/LibreMerge/LibreMerge.conf'
 cd ../release
 pkg install -y "./$candidate"

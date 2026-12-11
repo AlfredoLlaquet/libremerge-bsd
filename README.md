@@ -272,11 +272,7 @@ brew install --cask iagodpassos/tap/libremerge
 
 **Manual**: download `LibreMerge-<version>.dmg` from the [releases page](https://github.com/iagodpassos/libremerge/releases), open it and drag LibreMerge to Applications.
 
-LibreMerge is not yet notarized by Apple, so the first launch needs one extra step: right-click the app → **Open** (or allow it under **System Settings → Privacy & Security**). If macOS still refuses ("app is damaged"), clear the download quarantine once:
-
-```sh
-xattr -d com.apple.quarantine /Applications/LibreMerge.app
-```
+The dmg is signed with a Developer ID and notarized by Apple (since 1.8.0), so it opens like any app downloaded from the internet.
 
 You can also launch comparisons from the terminal:
 
@@ -285,6 +281,8 @@ LibreMerge left.txt right.txt          # 2-way file compare
 LibreMerge base.txt mine.txt theirs.txt  # 3-way
 LibreMerge dirA/ dirB/                 # folder compare
 ```
+
+**Finder menu**: like WinMerge's shell extension, LibreMerge adds itself to the Finder's context menu, as *Options > Shell Integration* sets it: the simple menu (*LibreMerge* on one to three files or folders: two or three are compared, and one opens the selection window with it filled in) or the advanced one (*Select Left*, *Compare*, *Compare As* and the rest, which remembers the items picked between clicks); Option held as you pick a comparison turns the subfolders the other way, as Ctrl does in WinMerge. LibreMerge turns the menu on the first time it runs from Applications; the page's *Unregister* button turns it off, as does *System Settings → General → Login Items & Extensions*. The tasks the page picks (a new text comparison, the Options) are in the Dock icon's menu.
 
 ## Build from source (macOS / Linux)
 
@@ -305,15 +303,15 @@ ctest --test-dir build        # engine test suite (417 tests)
 chmod +x LibreMerge-<version>-x86_64.AppImage && ./LibreMerge-<version>-x86_64.AppImage
 ```
 
-To add the AppImage to your applications menu (GNOME, KDE and others), run it once with `--install-desktop-integration`; it writes a menu entry pointing at the AppImage, its icons and the Dolphin context-menu entry below under `~/.local/share`, and `--remove-desktop-integration` takes them out again.
+To add the AppImage to your applications menu (GNOME, KDE and others), run it once with `--install-desktop-integration`; it writes a menu entry pointing at the AppImage and its icons under `~/.local/share`, registers the file managers' context menu below, and `--remove-desktop-integration` takes them all out again.
 
-**Homebrew on Linux**: the same cask installs the AppImage for your architecture into `~/Applications`, adds it to the applications menu and to Dolphin's context menu, and puts a `libremerge` command on your PATH (glibc 2.35+ as above):
+**Homebrew on Linux**: the same cask installs the AppImage for your architecture into `~/Applications`, adds it to the applications menu and to the file managers' context menu, and puts a `libremerge` command on your PATH (glibc 2.35+ as above):
 
 ```sh
 brew install --cask iagodpassos/tap/libremerge
 ```
 
-**Dolphin (KDE)**: the AppImage's desktop integration, the Homebrew cask and an install from source (`cmake --install`, and so the PKGBUILD below) add *Compare with LibreMerge* to Dolphin's context menu when one to three files or folders are selected, like WinMerge's shell extension: two or three are compared, and one opens the selection window with it filled in.
+**Context menu of Dolphin, Nemo and Nautilus**: like WinMerge's shell extension, LibreMerge adds itself to the file manager's context menu for the current user, as *Options > Shell Integration* sets it: the simple menu (*LibreMerge* on one to three files or folders: two or three are compared, and one opens the selection window with it filled in) or the advanced one (*Select Left*, *Compare*, *Compare As* and the rest, which remembers the items picked between clicks). The AppImage's desktop integration and the Homebrew cask register it as they install, an install from source (`cmake --install`, and so the PKGBUILD below) the first time LibreMerge runs, and the page's *Unregister* button takes it away. Nautilus needs its Python extensions (`python3-nautilus` on Debian and Ubuntu, `nautilus-python` on Fedora, `python-nautilus` on Arch) and shows the menu once it is opened again.
 
 **Arch Linux**: an AUR package is on the way. Meanwhile, `packaging/aur/PKGBUILD` on the `main` branch builds and installs the latest release with `makepkg -si`; the copy inside a release tag still points to the version before it, as it is updated right after each release is tagged. To try what is on `main` before it is released, `packaging/aur-git/PKGBUILD` builds the branch itself (as `libremerge-git`, in place of `libremerge`).
 
@@ -358,7 +356,7 @@ LibreMerge reads WinMerge's command line, with `-` in front of each switch (`/` 
 libremerge -e -u -wl -dl "Base" -dr "Mine" base.txt mine.txt
 ```
 
-These work today: the descriptions (`-dl`, `-dm`, `-dr`), read-only sides (`-wl`, `-wm`, `-wr`), the focus (`-fl`, `-fm`, `-fr`), `-e`, `-x` and `-xq`, `-u`, the window type (`-t`), the compare method (`-m`), the subfolders (`-r`, `-r-`), the file filter (`-f`), the line and character to go to (`-l`, `-c`), `-fileext`, the codepage (`-cp`), the table switches, the compare options (`-ignorews` and the like, and any option of the Options by WinMerge's name with `-cfg`), the output file (`-o`), `-noprefs`, `-inifile`, `-self-compare`, `-new`, `-minimize`, `-maximize` and `-show-dialog`. For scripts, `-noninteractive` answers every message box with Cancel (its text goes to the terminal) and closes once the comparison is done, without a window where Qt's offscreen platform is there, and `-enableexitcode` makes the exit code 0 for identical files or folders, 1 for different ones and 2 on an error:
+These work today: the descriptions (`-dl`, `-dm`, `-dr`), read-only sides (`-wl`, `-wm`, `-wr`), the focus (`-fl`, `-fm`, `-fr`), `-e`, `-x` and `-xq`, `-u`, the window type (`-t`), the compare method (`-m`), the subfolders (`-r`, `-r-`), the file filter (`-f`), the line and character to go to (`-l`, `-c`), `-fileext`, the codepage (`-cp`), the table switches, the compare options (`-ignorews` and the like, and any option of the Options by WinMerge's name with `-cfg`), the output file (`-o`), `-noprefs`, `-inifile`, `-self-compare`, `-new`, `-minimize`, `-maximize`, `-show-dialog`, `-show-compare-as-menu` (the window the paths compare in, picked from a menu) and `-set-usertasks-to-jumplist` (the tasks of Options > Shell Integration). For scripts, `-noninteractive` answers every message box with Cancel (its text goes to the terminal) and closes once the comparison is done, without a window where Qt's offscreen platform is there, and `-enableexitcode` makes the exit code 0 for identical files or folders, 1 for different ones and 2 on an error:
 
 ```sh
 libremerge -noninteractive -enableexitcode -noprefs old/ new/ && echo same

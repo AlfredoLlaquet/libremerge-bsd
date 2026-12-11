@@ -111,6 +111,7 @@ run_one selftest-window-placement
 run_one selftest-trash-portal
 run_one selftest-backup
 run_one selftest-options-file
+run_one selftest-shell-integration
 run_one selftest-eol
 run_one selftest-command-line
 run_one selftest-subfolders
@@ -134,6 +135,7 @@ run_one selftest-find-replace
 run_one selftest-markers
 run_one selftest-open-enter
 run_one selftest-archive
+run_one selftest-archive-hardlink
 run_one selftest-archive-mixed
 run_one selftest-archive-up
 run_one selftest-folder3

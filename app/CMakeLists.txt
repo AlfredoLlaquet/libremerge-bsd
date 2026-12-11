@@ -58,6 +58,8 @@ qt_add_executable(LibreMerge
   ProjectFile.cpp
   StarPrompt.cpp
   DesktopIntegration.cpp
+  ShellIntegration.cpp
+  ShellMenus.cpp
   FileOps.cpp
   GoToDialog.cpp
   FindText.cpp
@@ -88,14 +90,11 @@ qt_add_resources(LibreMerge "about"
 )
 
 # Linux desktop integration (--install-desktop-integration): the packaged
-# desktop entry and Dolphin service menu, retargeted at the AppImage, and
-# the hicolor icons
-set(LM_DESKTOP_FILES ${CMAKE_SOURCE_DIR}/packaging/linux/libremerge.desktop
-  ${CMAKE_SOURCE_DIR}/packaging/linux/libremerge-servicemenu.desktop)
+# desktop entry, retargeted at the AppImage, and the hicolor icons (the file
+# managers' menu is written by LibreMerge, see ShellMenus.h)
+set(LM_DESKTOP_FILES ${CMAKE_SOURCE_DIR}/packaging/linux/libremerge.desktop)
 set_source_files_properties(${CMAKE_SOURCE_DIR}/packaging/linux/libremerge.desktop
   PROPERTIES QT_RESOURCE_ALIAS libremerge.desktop)
-set_source_files_properties(${CMAKE_SOURCE_DIR}/packaging/linux/libremerge-servicemenu.desktop
-  PROPERTIES QT_RESOURCE_ALIAS servicemenu.desktop)
 foreach(_size 16 32 64 128 256 512)
   set(_icon ${CMAKE_SOURCE_DIR}/packaging/linux/icons/libremerge-${_size}.png)
   set_source_files_properties(${_icon}
@@ -118,34 +117,8 @@ qt_add_resources(LibreMerge "diffimages"
 
 if(APPLE)
   enable_language(OBJCXX)
-  target_sources(LibreMerge PRIVATE MacServices.mm)
+  target_sources(LibreMerge PRIVATE MacPlatform.mm)
   target_link_libraries(LibreMerge PRIVATE "-framework AppKit")
-  # localized titles for the Finder Services menu entry
-  target_sources(LibreMerge PRIVATE
-    ${CMAKE_SOURCE_DIR}/packaging/en.lproj/ServicesMenu.strings
-    ${CMAKE_SOURCE_DIR}/packaging/ca.lproj/ServicesMenu.strings
-    ${CMAKE_SOURCE_DIR}/packaging/de.lproj/ServicesMenu.strings
-    ${CMAKE_SOURCE_DIR}/packaging/es.lproj/ServicesMenu.strings
-    ${CMAKE_SOURCE_DIR}/packaging/fr.lproj/ServicesMenu.strings
-    ${CMAKE_SOURCE_DIR}/packaging/pt.lproj/ServicesMenu.strings)
-  set_source_files_properties(
-    ${CMAKE_SOURCE_DIR}/packaging/en.lproj/ServicesMenu.strings
-    PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/en.lproj")
-  set_source_files_properties(
-    ${CMAKE_SOURCE_DIR}/packaging/ca.lproj/ServicesMenu.strings
-    PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/ca.lproj")
-  set_source_files_properties(
-    ${CMAKE_SOURCE_DIR}/packaging/de.lproj/ServicesMenu.strings
-    PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/de.lproj")
-  set_source_files_properties(
-    ${CMAKE_SOURCE_DIR}/packaging/es.lproj/ServicesMenu.strings
-    PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/es.lproj")
-  set_source_files_properties(
-    ${CMAKE_SOURCE_DIR}/packaging/fr.lproj/ServicesMenu.strings
-    PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/fr.lproj")
-  set_source_files_properties(
-    ${CMAKE_SOURCE_DIR}/packaging/pt.lproj/ServicesMenu.strings
-    PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/pt.lproj")
 endif()
 
 # WinMerge's preset file filters and the template of a new one, shipped as
@@ -209,12 +182,46 @@ endif()
 set_target_properties(LibreMerge PROPERTIES
   MACOSX_BUNDLE TRUE
   MACOSX_BUNDLE_GUI_IDENTIFIER org.libremerge.LibreMerge
-  MACOSX_BUNDLE_BUNDLE_VERSION 1.7.0
-  MACOSX_BUNDLE_SHORT_VERSION_STRING 1.7.0
+  MACOSX_BUNDLE_BUNDLE_VERSION 1.8.0
+  MACOSX_BUNDLE_SHORT_VERSION_STRING 1.8.0
   MACOSX_BUNDLE_ICON_FILE AppIcon.icns
   MACOSX_BUNDLE_BUNDLE_NAME LibreMerge
   MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/packaging/Info.plist.in
 )
+
+if(APPLE)
+  # WinMerge's shell extension: LibreMerge's menu in the Finder, a Finder
+  # Sync extension in the bundle's PlugIns (app/finder). embed.sh puts it
+  # there and signs both ad hoc, the extension with its sandbox, each time
+  # either of them is built
+  enable_language(OBJC)
+  add_executable(LibreMergeFinder MACOSX_BUNDLE finder/FinderSync.m ${LM_APP_ICON})
+  get_target_property(LM_BUNDLE_VERSION LibreMerge MACOSX_BUNDLE_BUNDLE_VERSION)
+  set_target_properties(LibreMergeFinder PROPERTIES
+    BUNDLE_EXTENSION appex
+    AUTOMOC OFF
+    AUTOUIC OFF
+    AUTORCC OFF
+    MACOSX_BUNDLE_GUI_IDENTIFIER org.libremerge.LibreMerge.FinderSync
+    MACOSX_BUNDLE_BUNDLE_VERSION ${LM_BUNDLE_VERSION}
+    MACOSX_BUNDLE_SHORT_VERSION_STRING ${LM_BUNDLE_VERSION}
+    MACOSX_BUNDLE_BUNDLE_NAME LibreMerge
+    MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/finder/Info.plist.in
+  )
+  target_compile_options(LibreMergeFinder PRIVATE -fobjc-arc -fapplication-extension)
+  target_link_options(LibreMergeFinder PRIVATE
+    -fapplication-extension "LINKER:-e,_NSExtensionMain")
+  target_link_libraries(LibreMergeFinder PRIVATE
+    "-framework Cocoa" "-framework FinderSync")
+  add_dependencies(LibreMerge LibreMergeFinder)
+  set(LM_FINDER_EMBED
+    ${CMAKE_CURRENT_SOURCE_DIR}/finder/embed.sh
+    "$<TARGET_BUNDLE_DIR:LibreMergeFinder>"
+    "$<TARGET_BUNDLE_DIR:LibreMerge>"
+    ${CMAKE_CURRENT_SOURCE_DIR}/finder/FinderSync.entitlements)
+  add_custom_command(TARGET LibreMergeFinder POST_BUILD COMMAND ${LM_FINDER_EMBED} VERBATIM)
+  add_custom_command(TARGET LibreMerge POST_BUILD COMMAND ${LM_FINDER_EMBED} VERBATIM)
+endif()
 
 target_link_libraries(LibreMerge PRIVATE
   Qt6::Widgets
@@ -248,15 +255,23 @@ if(UNIX AND NOT APPLE)
   install(TARGETS LibreMerge RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
   install(FILES ${CMAKE_SOURCE_DIR}/packaging/linux/libremerge.desktop
     DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-  # Dolphin's context menu (KDE): "Compare with LibreMerge" on one to three
-  # selected files or folders, like WinMerge's shell extension on Windows
-  # (one opens the selection window with it); also what the AppImage's
-  # --install-desktop-integration writes
-  install(FILES ${CMAKE_SOURCE_DIR}/packaging/linux/libremerge-servicemenu.desktop
-    DESTINATION ${CMAKE_INSTALL_DATADIR}/kio/servicemenus
-    RENAME libremerge.desktop
-    PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
-      WORLD_READ WORLD_EXECUTE)
+  # LM4BSD BEGIN ADDITION — A source upgrade leaves the old system-wide Dolphin action behind.
+  if(CMAKE_SYSTEM_NAME MATCHES "^(FreeBSD|OpenBSD)$" AND CMAKE_INSTALL_DATADIR STREQUAL "share")
+    install(CODE [[
+      set(old_menu "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/share/kio/servicemenus/libremerge.desktop")
+      if(EXISTS "${old_menu}" AND NOT IS_SYMLINK "${old_menu}" AND NOT IS_DIRECTORY "${old_menu}")
+        # Remove only the unmodified menu that LibreMerge 1.7 installed.
+        file(SHA256 "${old_menu}" menu_digest)
+        if(menu_digest STREQUAL "057549b10cc8a7b54e8d338c0de9db7c0913c5cffdacf92b22fa7de9e0372c12")
+          file(REMOVE "${old_menu}")
+        endif()
+      endif()
+    ]])
+  endif()
+  # LM4BSD END
+  # the file managers' context menu is each user's, as WinMerge's shell
+  # extension registered for the current user: LibreMerge writes it
+  # (Options > Shell Integration), the first time it runs from here
   install(FILES
     ${CMAKE_SOURCE_DIR}/packaging/linux/io.github.iagodpassos.libremerge.appdata.xml
     DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)

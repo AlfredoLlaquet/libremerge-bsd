@@ -124,9 +124,6 @@ share/icons/hicolor/256x256/apps/libremerge.png
 share/icons/hicolor/32x32/apps/libremerge.png
 share/icons/hicolor/512x512/apps/libremerge.png
 share/icons/hicolor/64x64/apps/libremerge.png
-share/kio/
-share/kio/servicemenus/
-share/kio/servicemenus/libremerge.desktop
 share/libremerge/
 share/libremerge/ColorSchemes/
 share/libremerge/ColorSchemes/Default.ini

@@ -57,6 +57,12 @@ All changes start on the long-lived `development` branch. Bring it up to date wi
 2. Before publishing, build and test the merged version in native FreeBSD and OpenBSD virtual machines. Run the CTest suite and application self-tests. Verify that the Qt application launches, compares files and folders, and saves a merge result and its backup. Fix regressions in this fork.
 3. Identify the upstream revision and tested commit in each downstream release. Record the FreeBSD and OpenBSD versions, architectures, installation and upgrade results, and any gaps. Publish the complete corresponding source archives alongside the packages.
 
+Before starting GitHub Actions, push the changes and record the candidate, unfinished work, unresolved problems, pending tests and next steps in this guide. For workflows triggered by a push, include the checkpoint in that push. Save the run numbers here as soon as GitHub assigns them. Mark the documentation commit with `[skip ci]` so that recording the numbers does not start a second build.
+
+### Desktop menus on both BSD systems
+
+Use the per-user desktop menus in `app/ShellIntegration.cpp` and `app/ShellMenus.cpp`. Keep the Linux AppImage installation command and the macOS Finder extension specific to their platforms. The BSD packages provide the application launcher. On first interactive use, LibreMerge writes menu definitions in the account’s data directory. Keep the old system-wide Dolphin command out of the OpenBSD packing list. On a source upgrade, CMake removes that command only if the file still matches the original. Check the installed program’s first launch, both launcher actions and the generated files for Dolphin, Nemo and Nautilus. These tests do not exercise clicks in the actual file managers.
+
 ### Native FreeBSD validation
 
 Keep the `FreeBSD` workflow (`.github/workflows/freebsd.yml`) enabled for this fork’s automated tests. Keep the inherited `CI` workflow (`.github/workflows/ci.yml`), which tests macOS and Linux, disabled in the fork’s GitHub Actions settings. Keep `ci.yml` synchronized with upstream and recheck the setting if an upstream update renames or replaces that workflow.
@@ -135,6 +141,11 @@ Update this file whenever a new project decision is made, an existing decision c
 | Dec 4, 2026 | Updated the guide’s opening paragraph to match the current repository directive. Documentation-only promotion to `main` requested without running workflows or publishing a release; use `[skip ci]` for the promotion commit. | Documentation-only changes on `development`, including [1ae654f](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/1ae654f1e565ce48aeafb64af5ba38419e67f07b). |
 | Dec 4, 2026 | Merged the 13 upstream commits through 1.7.0. Set the first BSD package versions to FreeBSD `1.7.0_1` and OpenBSD `1.7.0`. Pin upgrades to the published 1.6.0 binaries and the previous OpenBSD source commit. The new backup and settings round-trip self-tests run on both BSDs. Upstream already limits its distribution-specific PDF loader to Linux. | [Upstream 1.7.0](https://github.com/iagodpassos/libremerge/commit/f17bda7b680d61f1b114adb854b03957e4471cab), [previous BSD release](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/tag/v1.6.0-bsd.1). |
 | Dec 5, 2026 | Published immutable `v1.7.0-bsd.1` from tested development commit `4ff596d`. Source, package installation, and upgrade checks passed on the two BSD systems. Verified all seven release assets, then updated the download instructions for promotion to `main`. | [Release](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/tag/v1.7.0-bsd.1), [tested commit](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/4ff596db19d57d9c64e4fb7b4152e19a834760f2), [FreeBSD validation](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/47435163500), [OpenBSD validation](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/47435163399). |
+| Dec 11, 2026 | Merged 11 upstream commits through 1.8.0, including the tar hard-link fix and the fix for ampersands in tab titles. Enabled per-user menus and launcher actions on both BSDs, replaced the old Dolphin installation checks and set the upgrade tests to use the published 1.7.0 packages. | [Upstream 1.8.0](https://github.com/iagodpassos/libremerge/commit/430ba4b17a1a8e96992572f12a82509ac5b0a8b0), [previous BSD release](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/tag/v1.7.0-bsd.1). |
+
+### Release in progress
+
+The 1.8.0 candidate on `development` uses FreeBSD `1.8.0_1` and OpenBSD `libremerge-1.8.0`. The merge commit containing this checkpoint starts the two native workflows. No known build failure yet. Check both runs for source builds, tests in both time zones, menu creation and migration, clean package installation and upgrades from 1.7.0. Resolve any failures here and retest. Keep `main` and the public download links at 1.7.0 until both workflows pass for the same commit. Verify and publish all seven files as immutable `v1.8.0-bsd.1`, update both installation guides on `development`, then fast-forward `main`.
 
 ## How decisions change the repository
 
@@ -152,7 +163,7 @@ When a decision changes, record what changed and why in the history and revise t
 
 ## Repository file map
 
-The map accounts for 1,270 tracked paths, including four symbolic links. Each file has its own link. Related headers and implementations appear together with their component’s purpose.
+The map accounts for 1,271 tracked paths, including four symbolic links. Each file has its own link. Related headers and implementations appear together with their component’s purpose.
 
 [Repository and GitHub](#repository-and-github) · [Documentation and presets](#documentation-and-presets) · [BSD builds and packages](#bsd-builds-and-packages) · [Other packaging and desktop integration](#other-packaging-and-desktop-integration) · [Qt application](#qt-application) · [Translations and folder comparison icons](#translations-and-folder-comparison-icons) · [Comparison engine](#comparison-engine) · [Engine utilities and comparison backends](#engine-utilities-and-comparison-backends) · [POSIX compatibility](#posix-compatibility) · [GNU diff and xdiff](#gnu-diff-and-xdiff) · [Crystal Edit](#crystal-edit) · [Tree-sitter and WinIMerge](#tree-sitter-and-winimerge) · [Test programs and harness](#test-programs-and-harness) · [Project and encoding fixtures](#project-and-encoding-fixtures) · [Directory comparison fixtures](#directory-comparison-fixtures)
 
@@ -212,7 +223,7 @@ The FreeBSD scripts create a native package for each major ABI. The OpenBSD port
 | Files in `packaging/` | Purpose |
 | --- | --- |
 | [freebsd/build-packages.sh](packaging/freebsd/build-packages.sh) | Builds the checkout on the target ABI, tests the installed application, and prepares the package and source downloads. |
-| [freebsd/check-installed.sh](packaging/freebsd/check-installed.sh) | Exercises the installed executable and desktop resources as a regular account, including X11 comparison and merge checks. |
+| [freebsd/check-installed.sh](packaging/freebsd/check-installed.sh) | Checks first-launch menus, launcher actions, file and folder comparisons, saved merges and backups as a regular account in two time zones. |
 | [freebsd/check-package.sh](packaging/freebsd/check-package.sh) | Verifies a fresh binary install and an upgrade from the previous package, including saved preferences. |
 | [freebsd/package.py](packaging/freebsd/package.py) | Stages the CMake installation, assembles its manifest, and creates the native FreeBSD package. |
 | [freebsd/release.conf](packaging/freebsd/release.conf) | Sets the candidate package version and the previous tag and version used by upgrade tests. |
@@ -243,15 +254,10 @@ These files support the upstream project’s macOS and Linux distributions and d
 | [aur/.SRCINFO](packaging/aur/.SRCINFO) | Publishes Arch package metadata for the release recipe. |
 | [aur/PKGBUILD](packaging/aur/PKGBUILD) | Builds the release version as an Arch Linux package. |
 | [build_deps.sh](packaging/build_deps.sh) | Builds the universal dependencies used for the macOS disk image. |
-| [ca.lproj/ServicesMenu.strings](packaging/ca.lproj/ServicesMenu.strings) | Localizes the macOS Services menu command in Catalan. |
 | [CMakeLists.txt](packaging/CMakeLists.txt) | Defines the on-demand macOS icon generator build target. |
-| [de.lproj/ServicesMenu.strings](packaging/de.lproj/ServicesMenu.strings) | Localizes the macOS Services menu command in German. |
-| [en.lproj/ServicesMenu.strings](packaging/en.lproj/ServicesMenu.strings) | Localizes the macOS Services menu command in English. |
-| [es.lproj/ServicesMenu.strings](packaging/es.lproj/ServicesMenu.strings) | Localizes the macOS Services menu command in Spanish. |
 | [fake_portal.py](packaging/fake_portal.py) | Simulates desktop portal appearance changes for application self-tests. |
 | [flatpak/io.github.iagodpassos.libremerge.yml](packaging/flatpak/io.github.iagodpassos.libremerge.yml) | Defines the KDE runtime, build dependencies, and modules used by Flatpak Builder. |
 | [flatpak/README.md](packaging/flatpak/README.md) | Explains how to build, install, and run the Flatpak. |
-| [fr.lproj/ServicesMenu.strings](packaging/fr.lproj/ServicesMenu.strings) | Localizes the macOS Services menu command in French. |
 | [icon_tool/main.cpp](packaging/icon_tool/main.cpp) | Generates the original application icon artwork in the requested icon set directory. |
 | [Info.plist.in](packaging/Info.plist.in) | Defines macOS bundle metadata, supported document types, and Services integration. |
 | [linux/appimage_container.sh](packaging/linux/appimage_container.sh) | Builds and tests the AppImage inside the Linux container. |
@@ -263,11 +269,9 @@ These files support the upstream project’s macOS and Linux distributions and d
 | [linux/icons/libremerge-512.png](packaging/linux/icons/libremerge-512.png) | Supplies the 512 × 512 application icon for Linux desktops. |
 | [linux/icons/libremerge-64.png](packaging/linux/icons/libremerge-64.png) | Supplies the 64 × 64 application icon for Linux desktops. |
 | [linux/io.github.iagodpassos.libremerge.appdata.xml](packaging/linux/io.github.iagodpassos.libremerge.appdata.xml) | Provides AppStream metadata for software centers, including the fork’s support link. |
-| [linux/libremerge-servicemenu.desktop](packaging/linux/libremerge-servicemenu.desktop) | Installs the Dolphin context menu command to compare selected paths. |
 | [linux/libremerge.desktop](packaging/linux/libremerge.desktop) | Defines the desktop applications-menu entry for LibreMerge. |
 | [make_appimage.sh](packaging/make_appimage.sh) | Assembles the standalone Linux AppImage and its runtime dependencies. |
-| [make_dmg.sh](packaging/make_dmg.sh) | Builds and packages the macOS application in a disk image. |
-| [pt.lproj/ServicesMenu.strings](packaging/pt.lproj/ServicesMenu.strings) | Localizes the macOS Services menu command in Portuguese. |
+| [make_dmg.sh](packaging/make_dmg.sh) | Builds the macOS disk image and supports Developer ID signing and Apple notarization. |
 | [run_selftests.sh](packaging/run_selftests.sh) | Runs the application’s self-test switches, including catalog-specific localization checks. |
 
 ### Qt application
@@ -280,7 +284,7 @@ The Qt front end owns windows and panes, delegates comparisons to the engine, an
 | [AppIcon.icns](app/AppIcon.icns) | Supplies the macOS application bundle icon. |
 | [ArchiveCompare.h](app/ArchiveCompare.h), [ArchiveCompare.cpp](app/ArchiveCompare.cpp) | Detects supported archives and extracts comparison inputs with libarchive. |
 | [BinaryFiles.h](app/BinaryFiles.h) | Defines the default filename patterns for binary comparison. |
-| [CMakeLists.txt](app/CMakeLists.txt) | Builds the Qt application and arranges its resources, translations, and installation. |
+| [CMakeLists.txt](app/CMakeLists.txt) | Builds and installs the Qt application and its resources. On BSD source upgrades it retires the unmodified system-wide Dolphin menu. |
 | [ColorButton.h](app/ColorButton.h), [ColorButton.cpp](app/ColorButton.cpp) | Provides a button that displays a color and opens its chooser. |
 | [ColorSettings.h](app/ColorSettings.h), [ColorSettings.cpp](app/ColorSettings.cpp) | Reads and applies the color settings used to display differences. |
 | [CommandLine.h](app/CommandLine.h), [CommandLine.cpp](app/CommandLine.cpp) | Parses WinMerge-style switches and positional comparison paths. |
@@ -291,6 +295,10 @@ The Qt front end owns windows and panes, delegates comparisons to the engine, an
 | [DisplayFilterBar.h](app/DisplayFilterBar.h), [DisplayFilterBar.cpp](app/DisplayFilterBar.cpp) | Edits the display expression used to filter folder results or file comparison lines. |
 | [EngineOptions.h](app/EngineOptions.h), [EngineOptions.cpp](app/EngineOptions.cpp) | Installs the engine’s options manager and connects it to application settings. |
 | [FileCompareView.h](app/FileCompareView.h), [FileCompareView.cpp](app/FileCompareView.cpp) | Coordinates the text comparison panes, difference navigation, editing, and merge actions. |
+| [finder/FinderSync.entitlements](app/finder/FinderSync.entitlements) | Declares the permissions the macOS Finder extension needs. |
+| [finder/FinderSync.m](app/finder/FinderSync.m) | Supplies the Finder context menu and sends the selected paths to LibreMerge. |
+| [finder/Info.plist.in](app/finder/Info.plist.in) | Defines the Finder extension’s bundle information and registration details. |
+| [finder/embed.sh](app/finder/embed.sh) | Embeds the Finder extension in the macOS application and signs both for local use. |
 | [FileFilterCombo.h](app/FileFilterCombo.h), [FileFilterCombo.cpp](app/FileFilterCombo.cpp) | Validates file masks and filter expressions as they are entered in the combo box. |
 | [FileFilterMenu.h](app/FileFilterMenu.h), [FileFilterMenu.cpp](app/FileFilterMenu.cpp) | Builds the menu that edits file masks and folder filter conditions. |
 | [FileFilters.h](app/FileFilters.h), [FileFilters.cpp](app/FileFilters.cpp) | Manages the active file filter and the preset or user-defined filters it can reference. |
@@ -313,7 +321,7 @@ The Qt front end owns windows and panes, delegates comparisons to the engine, an
 | [ItemCheckStyle.h](app/ItemCheckStyle.h), [ItemCheckStyle.cpp](app/ItemCheckStyle.cpp) | Keeps item checkboxes visible in Qt lists and trees on styles that omit them. |
 | [LineFilterMenu.h](app/LineFilterMenu.h), [LineFilterMenu.cpp](app/LineFilterMenu.cpp) | Builds line expressions for the filter bar in a file comparison. |
 | [LocationPane.h](app/LocationPane.h), [LocationPane.cpp](app/LocationPane.cpp) | Draws the overview of differences and moved blocks and navigates to a selected position. |
-| [MacServices.h](app/MacServices.h), [MacServices.mm](app/MacServices.mm) | Connects the macOS Services provider and native Help menu to LibreMerge. |
+| [MacPlatform.h](app/MacPlatform.h), [MacPlatform.mm](app/MacPlatform.mm) | Connects LibreMerge to native macOS menus, appearance settings and application tests. |
 | [main.cpp](app/main.cpp) | Starts Qt and dispatches comparisons, command-line modes, and application self-tests. |
 | [MainWindow.h](app/MainWindow.h), [MainWindow.cpp](app/MainWindow.cpp) | Owns the top-level Qt window, commands, menus, toolbars, and comparison tabs. |
 | [MatchInsideDialog.h](app/MatchInsideDialog.h), [MatchInsideDialog.cpp](app/MatchInsideDialog.cpp) | Builds pairs of line expressions that select the inside or outside of matching ranges. |
@@ -329,6 +337,8 @@ The Qt front end owns windows and panes, delegates comparisons to the engine, an
 | [ProjectLinks.h](app/ProjectLinks.h), [ProjectLinks.cpp](app/ProjectLinks.cpp) | Supplies project, support, and translation URLs used by the UI, including the BSD fork links. |
 | [ReplaceLists.h](app/ReplaceLists.h), [ReplaceLists.cpp](app/ReplaceLists.cpp) | Loads named replacement lists for plain-text and regular-expression line filters. |
 | [Settings.h](app/Settings.h), [Settings.cpp](app/Settings.cpp) | Stores and retrieves application preferences and histories with Qt settings. |
+| [ShellIntegration.h](app/ShellIntegration.h), [ShellIntegration.cpp](app/ShellIntegration.cpp) | Registers file-manager menus, remembers comparison selections and applies launcher tasks. The Linux and BSD builds share the desktop menu code. |
+| [ShellMenus.h](app/ShellMenus.h), [ShellMenus.cpp](app/ShellMenus.cpp) | Writes and removes per-user menus for Dolphin, Nemo and Nautilus and adds the selected actions to the application launcher. |
 | [StarPrompt.h](app/StarPrompt.h), [StarPrompt.cpp](app/StarPrompt.cpp) | Manages the optional prompt to star the project. |
 | [SubeditList.h](app/SubeditList.h), [SubeditList.cpp](app/SubeditList.cpp) | Implements an editable list with per-cell text and wildcard editors. |
 | [SyntaxHighlighter.h](app/SyntaxHighlighter.h), [SyntaxHighlighter.cpp](app/SyntaxHighlighter.cpp) | Applies syntax coloring to the text in a comparison pane. |

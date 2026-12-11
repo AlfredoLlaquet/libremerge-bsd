@@ -9,7 +9,7 @@ check_installation() (
   app=/usr/local/bin/libremerge
   test -x "$app"
   test -r /usr/local/share/applications/libremerge.desktop
-  test -x /usr/local/share/kio/servicemenus/libremerge.desktop
+  test ! -e /usr/local/share/kio/servicemenus/libremerge.desktop
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
   export XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data"
@@ -40,6 +40,34 @@ check_installation() (
   printf 'first\nleft\nlast\n' > "$work/left/example.txt"
   printf 'first\nright\nlast\n' > "$work/right/example.txt"
   cp "$work/right/example.txt" "$work/before.txt"
+  # An ordinary interactive launch registers the menus. The two identical
+  # files let LibreMerge close the window by itself as soon as it compares them.
+  (
+    export XDG_CURRENT_DESKTOP=KDE XDG_DATA_DIRS=/usr/local/share:/usr/share
+    export XDG_DATA_HOME="$work/menus" XDG_CONFIG_HOME="$work/menu-settings"
+    "$app" -xq -enableexitcode -set-usertasks-to-jumplist 32769 \
+      "$work/before.txt" "$work/right/example.txt" &
+    pid=$!
+    for attempt in $(jot 60); do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 1
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+      kill "$pid"
+      echo "LibreMerge did not close after comparing identical files." >&2
+      exit 1
+    fi
+    wait "$pid"
+    menu="$XDG_DATA_HOME/kio/servicemenus/libremerge-shell-1-3.desktop"
+    test -x "$menu"
+    grep -Fx "Exec=\"$app\" --shell-menu compare %F" "$menu"
+    test -s "$XDG_DATA_HOME/nemo/actions/libremerge-1-01-compare.nemo_action"
+    test -s "$XDG_DATA_HOME/nautilus-python/extensions/libremerge.py"
+    test -s "$XDG_DATA_HOME/libremerge/shell-menu.json"
+    entry="$XDG_DATA_HOME/applications/libremerge.desktop"
+    grep -Fx "Exec=\"$app\" -new -t text" "$entry"
+    grep -Fx "Exec=\"$app\" -show-dialog options" "$entry"
+  )
   "$app" --screenshot "$work/files.png" "$work/left/example.txt" "$work/right/example.txt"
   "$app" --screenshot "$work/folders.png" "$work/left" "$work/right"
   test -s "$work/files.png"

@@ -1,7 +1,17 @@
 # LM4BSD BEGIN ADDITION
 name: OpenBSD
 
-on: [push, pull_request, workflow_dispatch]
+# The release tag points to a commit already tested on development.
+on:
+  push:
+    branches: ['**']
+    paths-ignore:
+      - AGENTS.md
+      - BETTER_AGENTS.md
+      - README.md
+      - packaging/openbsd/README.md
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

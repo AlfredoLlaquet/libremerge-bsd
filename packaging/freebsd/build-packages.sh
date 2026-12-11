@@ -29,7 +29,7 @@ su lmbuild -c '
       -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
   make -C build -j2
 '
-make -C build install
+# Stage the upgrade check before root creates CMake’s installation manifest.
 # A source upgrade must leave a locally edited Dolphin action alone.
 su lmbuild -c '
   set -eu
@@ -41,6 +41,7 @@ su lmbuild -c '
   echo "Local command" | cmp - "$menu"
   rm -rf "$stage"
 '
+make -C build install
 python3 "$scripts/package.py" build "$package_version" "$out/release"
 
 if [ "$abi" = FreeBSD-15-amd64 ]; then

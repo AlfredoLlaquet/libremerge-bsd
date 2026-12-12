@@ -10,14 +10,14 @@ Download the package for your version of FreeBSD. You can [verify the download](
 
 | Release download | Install command for BSD revision 1 |
 | --- | --- |
-| [FreeBSD 14 amd64 package](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.7.0-bsd.1/libremerge-1.7.0_1-FreeBSD-14-amd64.pkg) | `pkg install ./libremerge-1.7.0_1-FreeBSD-14-amd64.pkg` |
-| [FreeBSD 15 amd64 package](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.7.0-bsd.1/libremerge-1.7.0_1-FreeBSD-15-amd64.pkg) | `pkg install ./libremerge-1.7.0_1-FreeBSD-15-amd64.pkg` |
+| [FreeBSD 14 amd64 package](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.8.0-bsd.1/libremerge-1.8.0_1-FreeBSD-14-amd64.pkg) | `pkg install ./libremerge-1.8.0_1-FreeBSD-14-amd64.pkg` |
+| [FreeBSD 15 amd64 package](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.8.0-bsd.1/libremerge-1.8.0_1-FreeBSD-15-amd64.pkg) | `pkg install ./libremerge-1.8.0_1-FreeBSD-15-amd64.pkg` |
 
 The `./` selects the local file. `pkg` fetches any missing runtime dependencies from your configured FreeBSD repositories. Open **LibreMerge** from your desktop’s applications menu, or run `libremerge` in a terminal as your regular user.
 
 ## Verify the FreeBSD package
 
-Save [SHA256SUMS for BSD revision 1](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.7.0-bsd.1/SHA256SUMS) in the same directory as your `.pkg` file. Keep both original filenames. Before installing or updating, run this command in that directory as your regular user.
+Save [SHA256SUMS for BSD revision 1](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.8.0-bsd.1/SHA256SUMS) in the same directory as your `.pkg` file. Keep both original filenames. Before installing or updating, run this command in that directory as your regular user.
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
@@ -63,7 +63,7 @@ These steps build LibreMerge with the base system’s Clang and `make` and insta
    libremerge
    ```
 
-The [complete FreeBSD source archive](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.7.0-bsd.1/libremerge-1.7.0_1-source.tar.gz) includes the syntax grammars used by the binary packages. To build it offline after installing the system dependencies, verify the archive with the release’s `SHA256SUMS`, unpack it, and run the build commands above from the extracted directory. Add `-DLM_TREE_SITTER_DOWNLOAD_DIR="$PWD/distfiles"` to the CMake configuration command.
+The [complete FreeBSD source archive](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.8.0-bsd.1/libremerge-1.8.0_1-source.tar.gz) includes the syntax grammars used by the binary packages. To build it offline after installing the system dependencies, verify the archive with the release’s `SHA256SUMS`, unpack it, and run the build commands above from the extracted directory. Add `-DLM_TREE_SITTER_DOWNLOAD_DIR="$PWD/distfiles"` to the CMake configuration command.
 
 ## Update on FreeBSD from source
 
@@ -91,29 +91,29 @@ su root -c 'make install'
 
 ## Install from an OpenBSD package
 
-The ports-built package is for **OpenBSD 8.0 on amd64**. Run `uname -r` and `machine -a` to check your system. Save the [OpenBSD 8.0 amd64 package](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.7.0-bsd.1/libremerge-1.7.0.tgz) and its [SHA256 file](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.7.0-bsd.1/SHA256) in a directory of their own. As your regular user, verify the download in that directory.
+The ports-built package is for **OpenBSD 8.0 on amd64**. Run `uname -r` and `machine -a` to check your system. Save the [OpenBSD 8.0 amd64 package](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.8.0-bsd.1/libremerge-1.8.0.tgz) and its [SHA256 file](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.8.0-bsd.1/SHA256) in a directory of their own. As your regular user, verify the download in that directory.
 
 ```sh
-sha256 -C SHA256 libremerge-1.7.0.tgz
+sha256 -C SHA256 libremerge-1.8.0.tgz
 ```
 
 After the checksum reports `OK`, open a root shell in the same directory and install from it. The command trusts this directory for the fork’s unsigned package and uses your configured OpenBSD mirror for dependencies.
 
 ```sh
-env TRUSTED_PKG_PATH="$PWD" PKG_PATH=installpath pkg_add libremerge-1.7.0
+env TRUSTED_PKG_PATH="$PWD" PKG_PATH=installpath pkg_add libremerge-1.8.0
 ```
 
 Run `libremerge` as your regular user in your graphical session, or open **LibreMerge** from the applications menu. To remove the package later, run `pkg_delete libremerge` as root.
 
 ## Update from an OpenBSD package
 
-Close LibreMerge. Download the newer OpenBSD package and its matching `SHA256` file from the [installation section](#install-from-an-openbsd-package) or the [releases page](https://github.com/AlfredoLlaquet/libremerge-bsd/releases). Save them together in a fresh directory and verify the new filename as shown above. For this release, the expected package name is `libremerge-1.7.0`.
+Close LibreMerge. Download the newer OpenBSD package and its matching `SHA256` file from the [installation section](#install-from-an-openbsd-package) or the [releases page](https://github.com/AlfredoLlaquet/libremerge-bsd/releases). Save them together in a fresh directory and verify the new filename as shown above. For this release, the expected package name is `libremerge-1.8.0`.
 
 Run these commands in a root shell in the download directory to upgrade the installed package and check the result.
 
 ```sh
 env TRUSTED_PKG_PATH="$PWD" PKG_PATH=installpath pkg_add -u libremerge
-pkg_info -e libremerge-1.7.0
+pkg_info -e libremerge-1.8.0
 ```
 
 The second command prints the new package name when it is installed. Reopen LibreMerge in your desktop session as your regular user.
@@ -129,7 +129,7 @@ Use an OpenBSD 8.0 installation with the compiler and X sets. The following comm
        boost icu4c libarchive re2c gtest pcre2 libutf8proc vulkan-headers
    ```
 
-2. As your regular user, clone the fork and build it. The first configuration downloads the pinned syntax grammars, Poco Foundation, and SQLite Lemon. The build checks their SHA-256 digests. The [complete OpenBSD source archive](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.7.0-bsd.1/libremerge-1.7.0-source.tar.gz) contains those same inputs for an [offline build](packaging/openbsd/README.md).
+2. As your regular user, clone the fork and build it. The first configuration downloads the pinned syntax grammars, Poco Foundation, and SQLite Lemon. The build checks their SHA-256 digests. The [complete OpenBSD source archive](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.8.0-bsd.1/libremerge-1.8.0-source.tar.gz) contains those same inputs for an [offline build](packaging/openbsd/README.md).
 
    ```sh
    git clone https://github.com/AlfredoLlaquet/libremerge-bsd.git
@@ -170,7 +170,7 @@ su root -c 'cmake --install build'
 
 ## Compare files or folders
 
-Start LibreMerge from the applications menu. Select the left and right files or folders and choose **Compare**. You can also open a comparison directly from a terminal:
+Start LibreMerge from the applications menu. Select the left and right files or folders and choose **Compare**. You can also compare two files or two folders from a terminal. Replace the example names below with your own paths.
 
 ```sh
 libremerge left.txt right.txt
@@ -178,6 +178,20 @@ libremerge old-folder new-folder
 ```
 
 In a file comparison, press **F8** for the next difference. Use **Merge → Copy to Right** or **Copy to Left** to copy the selected change, then save the edited file. By default, saving creates a `.bak` copy beside the original. **Options → Backup Files** controls the location, naming, and whether folder comparisons also create backups. For a folder comparison, open a changed file from the results to review its differences.
+
+### Compare items from your file manager
+
+After installing or upgrading to LibreMerge 1.8.0, open LibreMerge once from your applications menu. LibreMerge sets up the right-click menu for your account on supported desktops. In Dolphin, Nemo, or Nautilus, select two or three files or folders. Right-click the selection and choose **LibreMerge**. If you select just one item, LibreMerge opens the selection window so you can choose what to compare it with.
+
+To compare files in different folders, use the advanced menu.
+
+1. In LibreMerge, choose **Edit → Options → Shell Integration**. Check **Add to context menu** and **Enable advanced menu**, then click **OK**.
+2. In your file manager, right-click the first file and choose **Select Left**.
+3. Open the other folder, right-click the second file, and choose **Compare**.
+
+Under **Shell Integration**, you can also add **New Text Compare** and **Options** to the application launcher’s menu.
+
+Nautilus needs Python extension support. Restart Nautilus to load the menu. LibreMerge has no right-click menu for Thunar on Xfce or Caja on MATE. You can still start comparisons from LibreMerge or the terminal on those desktops.
 
 ## Run the automated tests (optional)
 
@@ -195,9 +209,9 @@ All packages listed here are for **amd64** (64-bit Intel or AMD). Choose the pac
 
 | Package | Built on | Installation tests passed |
 | --- | --- | --- |
-| FreeBSD 14 amd64 | 14.4-RELEASE | Fresh installation and upgrade from `1.6.0_1` on 14.4-RELEASE and 14.5-RELEASE |
-| FreeBSD 15 amd64 | 15.1-RELEASE-p6 | Fresh installation and upgrade from `1.6.0_1` on 15.1-RELEASE-p6 |
-| OpenBSD 8.0 amd64 | 8.0 | Fresh installation on 8.0 and upgrade from the published `libremerge-1.6.0` package |
+| FreeBSD 14 amd64 | 14.4-RELEASE | Fresh installation and upgrade from `1.7.0_1` on 14.4-RELEASE and 14.5-RELEASE |
+| FreeBSD 15 amd64 | 15.1-RELEASE-p6 | Fresh installation and upgrade from `1.7.0_1` on 15.1-RELEASE-p6 |
+| OpenBSD 8.0 amd64 | 8.0 | Fresh installation on 8.0 and upgrade from the published `libremerge-1.7.0` package |
 
 **Expected FreeBSD compatibility.** Later patch levels and later minor releases in the same FreeBSD major series on amd64 should work when compatible versions of Qt and the other runtime libraries are available. A later 14.x release would use the FreeBSD 14 package.
 
@@ -209,11 +223,13 @@ Alfredo Llaquet-Alsina is a BSD enthusiast and a writer. His literary work is fr
 
 ## Nerd Section
 
-The BSD application combines LibreMerge’s Qt 6 interface with the WinMerge comparison engine. This checkout integrates [upstream LibreMerge 1.7.0](https://github.com/iagodpassos/libremerge/tree/f17bda7b680d61f1b114adb854b03957e4471cab). Its COBOL parser builds with the other Crystal Edit parsers. The optional loader that searches Linux distributions for a Qt PDF plugin is compiled only on Linux.
+The BSD application combines LibreMerge’s Qt 6 interface with the WinMerge comparison engine. This checkout integrates [upstream LibreMerge 1.8.0](https://github.com/iagodpassos/libremerge/tree/430ba4b17a1a8e96992572f12a82509ac5b0a8b0). This version prevents hard links in tar archives from overwriting files outside the extraction folder. Comparison tabs now show ampersands in filenames.
+
+On FreeBSD and OpenBSD, LibreMerge writes the menu definitions for your file manager and application launcher under `$XDG_DATA_HOME`, which defaults to `~/.local/share`. The package managers remove the old system-wide Dolphin action on upgrade. When you update a source installation under `/usr/local`, CMake removes `/usr/local/share/kio/servicemenus/libremerge.desktop` only if the file matches the original 1.7.0 copy. If you edited that file, you may see both the old and new commands.
 
 FreeBSD builds a native package for each supported major ABI. OpenBSD builds against the 8.0 release ports tree with a private Poco Foundation and SQLite Lemon. The [OpenBSD port guide](packaging/openbsd/README.md) covers offline builds and packaging. The [component notices](docs/VENDORED.md) identify bundled sources and licenses. The [repository guide](BETTER_AGENTS.md) maps the source tree and records the BSD adaptations, build rules, and release procedure.
 
-The [FreeBSD workflow](.github/workflows/freebsd.yml) and [OpenBSD workflow](.github/workflows/openbsd.yml) build from source, exercise the installed application under X11, check the saved merge and backup against the original fixtures, and test fresh package installations and upgrades. Their build artifacts supply the release packages and corresponding sources.
+The [FreeBSD workflow](.github/workflows/freebsd.yml) and [OpenBSD workflow](.github/workflows/openbsd.yml) build from source, exercise the installed application under X11, check the saved merge and backup against the original fixtures, and test fresh package installations and upgrades. The checks also launch the installed program and verify the menu files and launcher commands it creates. They do not operate Dolphin, Nemo, or Nautilus directly. The two workflows supply the release packages and corresponding sources.
 
 Everything below the horizontal rule is the [upstream LibreMerge](https://github.com/iagodpassos/libremerge) README, reproduced verbatim from the revision used by this fork. Its download and installation instructions describe the upstream macOS and Linux releases.
 

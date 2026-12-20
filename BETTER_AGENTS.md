@@ -161,7 +161,7 @@ Update this file whenever a new project decision is made, an existing decision c
 
 ## Release in progress
 
-The merge of `0dffb18` and `a5b24b1` is the candidate for `v1.9.0-bsd.1`. The language environment check passed with the caller’s language unset and with a preset value. The shell runner schedules 122 invocations. Native builds, tests, package installations and upgrades are pending. Start both release workflows on the merge commit and record their links here. Investigate any failures before publishing. Check the seven files against the tested commit, confirm immutability, publish and verify the downloads, update both installation guides and fast-forward `main`. Until publication the guides link to 1.8.0.
+The merge of `0dffb18` and `a5b24b1` is the candidate for `v1.9.0-bsd.1`. The language environment check passed with the caller’s language unset and with a preset value. The shell runner schedules 122 invocations. The [FreeBSD release build 50681358240](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/50681358240) and [OpenBSD release build 50681358210](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/50681358210) are testing [f650581](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/f65058127acb42ca47aef78e2d44ad89b39ca0aa). Inspect both runs for the native builds, tests, installations and upgrades. Investigate any failures before publishing. Check the seven files against the tested commit, confirm immutability, publish and verify the downloads, update both installation guides and fast-forward `main`. Until publication the guides link to 1.8.0.
 
 ## How decisions change the repository
 

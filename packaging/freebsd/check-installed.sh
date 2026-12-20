@@ -16,6 +16,10 @@ check_installation() (
   export XDG_CACHE_HOME="$work/cache" XDG_STATE_HOME="$work/state"
   export XDG_RUNTIME_DIR="$work/runtime" LC_ALL=en_US.UTF-8
   mkdir -m 700 "$XDG_RUNTIME_DIR"
+  # A package can install successfully even when its executable needs a newer Qt.
+  # Run the same command that exposed the failure and check its output.
+  XDG_DATA_HOME="$work/help-data" QT_QPA_PLATFORM=offscreen "$app" --help > "$work/help.txt"
+  grep -F 'Usage: libremerge ' "$work/help.txt"
   # Exercise the first use of Trash in a fresh XDG data directory.
   test ! -d "$XDG_DATA_HOME"
   QT_QPA_PLATFORM=offscreen "$app" --selftest-folder3-ops
@@ -87,9 +91,11 @@ check_installation() (
   "$app" -noninteractive -enableexitcode -noprefs "$work/left/example.txt" "$work/right/example.txt" || status=$?
   test "$status" -eq 1
   "$app" --selftest-save "$work/left/example.txt" "$work/right/example.txt"
+  printf 'first\nleft\nlast\n' | cmp - "$work/left/example.txt"
   cmp "$work/left/example.txt" "$work/right/example.txt"
   cmp "$work/before.txt" "$work/right/example.txt.bak"
   "$app" -noninteractive -enableexitcode -noprefs "$work/left/example.txt" "$work/right/example.txt"
+  echo "The merged file matches the unchanged left file. The backup matches the original right file."
 )
 
 for zone in UTC Europe/Madrid; do

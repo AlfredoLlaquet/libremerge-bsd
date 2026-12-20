@@ -1,26 +1,24 @@
 #!/bin/sh
-# LM4BSD BEGIN ADDITION — Build each ABI natively and prepare the upgrade fixture.
+# LM4BSD BEGIN ADDITION — Build once for each FreeBSD major version with Quarterly.
 set -eu
 workspace=$PWD
 scripts=$workspace/packaging/freebsd
 . "$scripts/release.conf"
+. "$scripts/ports-branch.sh"
+select_ports_branch quarterly
+pkg install -y git cmake qt6-base qt6-svg qt6-imageformats qt6-translations \
+  poco boost-libs icu re2c lemon googletest python3
+check_ports_packages
 out=$workspace/out
 src=/home/lmbuild/libremerge-bsd
 pw useradd -n lmbuild -m -s /bin/sh
 cp -R "$workspace" "$src"
 chown -R lmbuild:lmbuild "$src"
-mkdir -p "$out/release" "$out/previous"
+mkdir -p "$out/release"
+printf '%s\n' "$expected_qt" > "$out/qt-version.txt"
 cd "$src"
 
 abi=$(pkg config ABI | tr : -)
-file="libremerge-$previous_version-$abi.pkg"
-release="https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/$previous_tag"
-(
-  cd "$out/previous"
-  fetch -o "$file" "$release/$file"
-  fetch -o SHA256SUMS "$release/SHA256SUMS"
-  sha256sum --ignore-missing -c SHA256SUMS
-)
 
 test "$(su lmbuild -c 'git rev-parse HEAD')" = "$GITHUB_SHA"
 su lmbuild -c '
@@ -46,6 +44,7 @@ su lmbuild -c '
 '
 make -C build install
 python3 "$scripts/package.py" build "$package_version" "$out/release"
+(cd "$out/release" && sha256sum *.pkg > ../package.sha256)
 
 if [ "$abi" = FreeBSD-15-amd64 ]; then
   # Supply the exact checkout and the verified grammar sources used by CMake.

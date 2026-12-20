@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and test on FreeBSD ${{ matrix.release }} amd64
+    name: Build with Quarterly on FreeBSD ${{ matrix.release }} amd64
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     strategy:
@@ -29,13 +29,10 @@ jobs:
           release: ${{ matrix.release }}
           sync: rsync
           envs: GITHUB_SHA
-          prepare: |
-            pkg install -y git cmake qt6-base qt6-svg qt6-imageformats qt6-translations \
-              poco boost-libs icu re2c lemon googletest python3
           run: sh packaging/freebsd/build-packages.sh
       - name: Record the build system
         run: |
-          echo "Built and tested on $(cat out/userland.txt) (amd64), running kernel $(cat out/kernel.txt)." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Built and tested with Qt $(cat out/qt-version.txt) from Quarterly on $(cat out/userland.txt) (amd64), running kernel $(cat out/kernel.txt)." | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build-FreeBSD-${{ matrix.major }}-amd64
@@ -44,37 +41,55 @@ jobs:
           if-no-files-found: error
 
   install:
-    name: Clean install and upgrade on FreeBSD ${{ matrix.release }} amd64
+    name: FreeBSD ${{ matrix.system.release }} amd64, ${{ matrix.branch }}, starting with ${{ matrix.start }}
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
+        system:
           - { release: '14.4', major: '14' }
           - { release: '14.5', major: '14' }
           - { release: '15.1', major: '15' }
+        branch: [quarterly, latest]
+        start: [fresh, '1.7.0_1', '1.8.0_1', '1.9.0_1']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: build-FreeBSD-${{ matrix.major }}-amd64
+          name: build-FreeBSD-${{ matrix.system.major }}-amd64
           path: packages
+      - name: Fetch and verify the published package to upgrade
+        if: matrix.start != 'fresh'
+        env:
+          PREVIOUS: ${{ matrix.start }}
+          MAJOR: ${{ matrix.system.major }}
+        run: |
+          mkdir packages/previous
+          cd packages/previous
+          tag="v${PREVIOUS%_*}-bsd.${PREVIOUS##*_}"
+          file="libremerge-$PREVIOUS-FreeBSD-$MAJOR-amd64.pkg"
+          for name in "$file" SHA256SUMS; do
+            curl --fail --location --silent --show-error --retry 3 --output "$name" \
+              "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/$name"
+          done
+          grep -F "  $file" SHA256SUMS | sha256sum --strict --check -
       - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
         with:
-          release: ${{ matrix.release }}
+          release: ${{ matrix.system.release }}
           sync: rsync
           run: |
             set -eu
-            sh packaging/freebsd/check-package.sh
+            sh packaging/freebsd/check-package.sh '${{ matrix.branch }}' '${{ matrix.start }}'
             freebsd-version -u > tested-userland.txt
             freebsd-version -r > tested-kernel.txt
       - name: Record the installed package test
         run: |
-          echo "Fresh installation and upgrade passed on $(cat tested-userland.txt) (amd64), running kernel $(cat tested-kernel.txt)." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Passed on $(cat tested-userland.txt) (amd64), running kernel $(cat tested-kernel.txt)." | tee -a "$GITHUB_STEP_SUMMARY"
+          cat tested-packages.txt | tee -a "$GITHUB_STEP_SUMMARY"
 
   downloads:
     name: Assemble tested downloads
@@ -87,6 +102,9 @@ jobs:
           path: builds
       - name: Collect both packages and their corresponding source
         run: |
+          for build in builds/build-FreeBSD-*-amd64; do
+            (cd "$build/release" && sha256sum -c ../package.sha256)
+          done
           mkdir release
           cp builds/build-FreeBSD-14-amd64/release/*-FreeBSD-14-amd64.pkg release/
           cp builds/build-FreeBSD-15-amd64/release/*-FreeBSD-15-amd64.pkg release/

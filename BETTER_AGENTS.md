@@ -170,7 +170,7 @@ Update this file whenever a new project decision is made, an existing decision c
 
 ### Release in progress
 
-Release candidate [7831bf1](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/7831bf1fb4130c3116298aa97b31f3090f748966) for `v1.9.0-bsd.2` is under test in [FreeBSD run 50691127051](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/50691127051) and [OpenBSD run 50691125338](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/50691125338). Local script syntax, starting tags and the list of installation cases passed. The old FreeBSD 15 package failed to load with older Qt. Check the logs and all 24 FreeBSD installations before publishing. Preserve the existing OpenBSD downloads. Verify the draft and published checksums, update the download links and fast-forward the public branch.
+Release candidate [7831bf1](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/7831bf1fb4130c3116298aa97b31f3090f748966) for `v1.9.0-bsd.2` is under test in [FreeBSD run 50691127051](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/50691127051) and [OpenBSD run 50691590873](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/50691590873). The [first OpenBSD source job](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/50691125338/job/156418414083) lost its connection downloading curl before compilation. The retry uses the same commit, pinned on the temporary release branch. Both FreeBSD builders selected Quarterly and installed Qt 6.11.3. Check the logs and all 24 FreeBSD installations before publishing. Preserve the existing OpenBSD downloads. Verify the draft and published checksums, update the download links and fast-forward the public branch.
 
 ## How decisions change the repository
 

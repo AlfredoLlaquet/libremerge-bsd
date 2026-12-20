@@ -4,7 +4,7 @@ LibreMerge’s local port builds an ordinary OpenBSD package with `bsd.port.mk`.
 
 ## Build from the complete source archive
 
-Download the [complete OpenBSD source archive](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.9.0-bsd.1/libremerge-1.9.0-source.tar.gz) and its [SHA256 file](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.9.0-bsd.1/SHA256). The archive contains the source used to build `libremerge-1.9.0.tgz`, the port recipe, and the pinned copies of Poco Foundation, SQLite Lemon, and the syntax grammars. Save both files in the same directory. With the [OpenBSD source-build dependencies](../../README.md#install-on-openbsd-from-source) installed, run the following as a regular user.
+Download the [complete OpenBSD source archive](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.9.0-bsd.2/libremerge-1.9.0-source.tar.gz) and its [SHA256 file](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/download/v1.9.0-bsd.2/SHA256). The archive contains the source used to build `libremerge-1.9.0.tgz`, the port recipe, and the pinned copies of Poco Foundation, SQLite Lemon, and the syntax grammars. Save both files in the same directory. With the [OpenBSD source-build dependencies](../../README.md#install-on-openbsd-from-source) installed, run the following as a regular user.
 
 ```sh
 sha256 -C SHA256 libremerge-1.9.0-source.tar.gz

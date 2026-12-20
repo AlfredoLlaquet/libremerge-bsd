@@ -17,10 +17,10 @@ export LM_LANGUAGE_TRACE
 # Only these tests request a catalog. All other tests should inherit the
 # environment passed by the caller, including an entirely unset language.
 for suite in app-menu qt-i18n menu-mnemonics star-prompt; do
-    if [ "$suite" = star-prompt ]; then
-        echo "--selftest-star-prompt en"
-    fi
-    for lang in pt_BR de es ca fr; do
+    case "$suite" in
+        qt-i18n|star-prompt) echo "--selftest-$suite en" ;;
+    esac
+    for lang in pt_BR de es ca fr zh_CN; do
         printf '%s %s\n' "--selftest-$suite" "$lang"
     done
 done > "$work/expected"

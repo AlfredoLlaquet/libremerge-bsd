@@ -1,24 +1,33 @@
 # LM4BSD BEGIN ADDITION
 name: OpenBSD
 
-# The release tag points to a commit already tested on development.
+# Start this workflow manually to prepare the OpenBSD release files.
 on:
-  push:
-    branches: ['**']
-    paths-ignore:
-      - AGENTS.md
-      - BETTER_AGENTS.md
-      - README.md
-      - packaging/openbsd/README.md
-  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  source:
+    name: Install from source and upgrade on OpenBSD 8.0 amd64
+    if: github.repository == 'AlfredoLlaquet/libremerge-bsd'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
+        with:
+          release: '8.0'
+          sync: rsync
+          envs: GITHUB_SHA
+          run: sh packaging/openbsd/ci/build.sh source
+
   build:
-    name: Source build and native port on OpenBSD 8.0 amd64
+    name: Build the native port on OpenBSD 8.0 amd64
     if: github.repository == 'AlfredoLlaquet/libremerge-bsd'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
@@ -40,7 +49,7 @@ jobs:
           release: '8.0'
           sync: rsync
           envs: GITHUB_SHA
-          run: sh packaging/openbsd/ci/build.sh
+          run: sh packaging/openbsd/ci/build.sh port
       - name: Pass the native package and corresponding source to the clean VM job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -78,6 +87,16 @@ jobs:
               packaging/freebsd/check-installed.sh \
               packaging/run_selftests.sh "$payload/"
           bash packaging/openbsd/clean-vm/run.sh "$payload" check-package.sh
+
+  downloads:
+    name: Assemble verified OpenBSD downloads
+    needs: [source, install]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate-OpenBSD-8.0-amd64
+          path: downloads
       - name: Offer the tested standalone OpenBSD package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

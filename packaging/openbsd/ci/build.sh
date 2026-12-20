@@ -29,46 +29,66 @@ build_and_install() {
     cmake --install "$src/build"
 }
 
-# Exercise a fresh source installation and archive the exact checkout and pins.
 useradd -m -s /bin/ksh lmbuild
 cp -R "$workspace" "$src"
 chown -R lmbuild "$src"
 test "$(su -l lmbuild -c 'cd libremerge-bsd && git rev-parse HEAD')" = "$GITHUB_SHA"
-build_and_install
-su -l lmbuild -c '
-    set -eu
-    cd libremerge-bsd
-    sh packaging/freebsd/check-installed.sh "$PWD/packaging/run_selftests.sh" "$PWD/build"
-    sh packaging/openbsd/make-source.sh "$PWD/build/_deps/openbsd-distfiles" "$HOME/release"
-    rm -rf build
-'
+# The source installation and the port run in separate, clean virtual machines.
+case "$1" in
+source)
+    build_and_install
+    su -l lmbuild -c '
+        set -eu
+        cd libremerge-bsd
+        sh packaging/freebsd/check-installed.sh "$PWD/packaging/run_selftests.sh" "$PWD/build"
+        rm -rf build
+    '
 
-# Recreate an installed checkout of the previous version. Its following update
-# reuses both that checkout and its existing CMake cache, as documented.
-# Pin this VM's copy of the origin at the triggering commit. A later push or
-# a synthetic pull-request merge must not change what git pull updates to.
-su -l lmbuild -c "set -eu
-    cd libremerge-bsd
-    git clone --bare . ../update-origin.git
-    git -C ../update-origin.git update-ref refs/heads/main '$GITHUB_SHA'
-    git switch -C main '$previous_commit'
-    git config branch.main.remote origin
-    git config branch.main.merge refs/heads/main
-    git config url.file:///home/lmbuild/update-origin.git.insteadOf https://github.com/AlfredoLlaquet/libremerge-bsd.git"
-build_and_install
-test -x /usr/local/share/kio/servicemenus/libremerge.desktop
-su -l lmbuild -c "set -eu
-    cd libremerge-bsd
-    git remote set-url origin https://github.com/AlfredoLlaquet/libremerge-bsd.git
-    git pull --ff-only
-    test \"\$(git rev-parse HEAD)\" = '$GITHUB_SHA'"
-build_and_install
-su -l lmbuild -c '
-    set -eu
-    cd libremerge-bsd
-    sh packaging/freebsd/check-installed.sh "$PWD/packaging/run_selftests.sh" "$PWD/build"
-    rm -rf build
-'
+    # Recreate an installed checkout of the previous version. Its following update
+    # reuses both that checkout and its existing CMake cache, as documented.
+    # Pin this VM's copy of the origin at the triggering commit. A later push or
+    # a synthetic pull-request merge must not change what git pull updates to.
+    su -l lmbuild -c "set -eu
+        cd libremerge-bsd
+        git clone --bare . ../update-origin.git
+        git -C ../update-origin.git update-ref refs/heads/main '$GITHUB_SHA'
+        git switch -C main '$previous_commit'
+        git config branch.main.remote origin
+        git config branch.main.merge refs/heads/main
+        git config url.file:///home/lmbuild/update-origin.git.insteadOf https://github.com/AlfredoLlaquet/libremerge-bsd.git"
+    build_and_install
+    test -f /usr/local/share/applications/libremerge.desktop
+    test ! -e /usr/local/share/kio/servicemenus/libremerge.desktop
+    su -l lmbuild -c "set -eu
+        cd libremerge-bsd
+        git remote set-url origin https://github.com/AlfredoLlaquet/libremerge-bsd.git
+        git pull --ff-only
+        test \"\$(git rev-parse HEAD)\" = '$GITHUB_SHA'"
+    build_and_install
+    su -l lmbuild -c '
+        set -eu
+        cd libremerge-bsd
+        sh packaging/freebsd/check-installed.sh "$PWD/packaging/run_selftests.sh" "$PWD/build"
+        rm -rf build
+    '
+
+    exit 0
+    ;;
+port)
+    # Configure the same commit to fetch the verified sources for the offline port.
+    su -l lmbuild -c '
+        set -eu
+        cd libremerge-bsd
+        cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+        sh packaging/openbsd/make-source.sh "$PWD/build/_deps/openbsd-distfiles" "$HOME/release"
+        rm -rf build
+    '
+    ;;
+*)
+    echo "Choose source to test the checkout or port to build the package." >&2
+    exit 2
+    ;;
+esac
 
 # Keep the framework and its build objects on the larger /home filesystem.
 # Verify the ports release against the base system's trusted OpenBSD key.

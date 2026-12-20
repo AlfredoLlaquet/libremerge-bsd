@@ -10,6 +10,9 @@
 #include <QTemporaryDir>
 #include <QWidget>
 #include "FolderCompareDriver.h"
+#include "PatchTool.h"
+#include "FolderReportDialog.h"
+#include "TempFile.h"
 
 class DisplayFilterBar;
 class QAction;
@@ -117,6 +120,41 @@ public:
 	/** Whether a row, by file name, is listed (for tests). */
 	bool rowShownForTest(const QString &name) const;
 	int hiddenRowsForTest() const { return m_hiddenRows; }
+
+	// --- WinMerge's Tools > Generate Patch from the list ---
+
+	/** CDirView::OnToolsGeneratePatch: the files of the selected items in
+	    the patch dialog, the identical and skipped ones only if the user
+	    wants them. */
+	void generatePatch();
+	/** Whether a selected item, or a file in a selected folder, is
+	    identical, skipped or in error (DirActions::IsItemIdenticalOrSkipped). */
+	bool selectionHasIdenticalOrSkipped() const;
+	/** CreatePatchItems: the selected items' files, a folder's in it, as
+	    pairs named by their paths in the compared folders; the ones with
+	    differences only, or every one. */
+	QList<lm::PatchFiles> patchItems(bool diffsOnly) const;
+
+	// --- WinMerge's Tools > Generate Report (CDirView::OnToolsGenerateReport)
+
+	/** The report dialog, then the report of the list as it shows; nothing
+	    while a comparison runs. */
+	void generateReport();
+	/** The command line's -or: the report written as the comparison ends,
+	    with the saved options and no dialog nor message. */
+	void setReportFile(const QString &path) { m_reportFile = path; }
+	/** What the report takes from the list: the folders compared as they
+	    are shown, the visible columns in their order, the rows as listed. */
+	lm::FolderReportData reportData(QList<QTreeWidgetItem *> *items = nullptr) const;
+	/** Write the report as asked: its file, or a temporary one kept for
+	    the clipboard; the clipboard; then, from the dialog, the message
+	    and the report opened if asked. False after its error. */
+	bool writeReport(const lm::ReportSettings &settings, bool fromCommandLine);
+	/** "Include file compare report": each file that differs or that a
+	    side misses gets its own report in "<report>.files", its row a link
+	    to it. */
+	void writeFileReports(const QString &path, const QList<QTreeWidgetItem *> &items,
+		lm::FolderReportData *data);
 
 	// --- WinMerge's hidden items (CDiffContext::m_vCurrentlyHiddenItems):
 	// items the user took out of the list, kept out across recompares ---
@@ -314,6 +352,11 @@ private:
 	std::vector<std::unique_ptr<QTemporaryDir>> m_tempDirs;
 	QStringList m_archiveRoots;
 	QStringList m_archiveSources;
+	/** The command line's report file (CDirDoc::m_sReportFile). */
+	QString m_reportFile;
+	/** The last report's temporary file, the clipboard's, kept till the
+	    next report or this comparison's end (CDirDoc::m_tempFile). */
+	std::unique_ptr<TempFile> m_reportTempFile;
 	lm::FolderCompareResult m_result;
 	lm::FolderDisplayFilter m_displayFilter;
 	DisplayFilterBar *m_filterBar = nullptr; // exists while it is shown

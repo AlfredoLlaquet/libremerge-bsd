@@ -46,6 +46,11 @@
         <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
         <translation>Version %1 (%2)</translation>
     </message>
+    <message>
+        <source>Support LibreMerge...</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Soutenir LibreMerge...</translation>
+    </message>
 </context>
 <context>
     <name>ComparisonResultFilterDialog</name>
@@ -400,7 +405,7 @@
     </message>
     <message>
         <source>Line: %1</source>
-        <translation>Ligne: %1</translation>
+        <translation>Ligne : %1</translation>
     </message>
     <message>
         <source>None</source>
@@ -1203,6 +1208,83 @@ Veuillez effacer le filtre d&apos;affichage ou modifier les paramètres de filtr
         <source>Failed to execute external editor: %1</source>
         <translation>Échec lors de l&apos;exécution de l&apos;éditeur externe : %1</translation>
     </message>
+    <message>
+        <source>To keep the backup beside the file, LibreMerge needs your permission to write in its folder:
+%1
+
+Click Allow to give it, or pick a folder above it.</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Pour garder la sauvegarde à côté du fichier, LibreMerge a besoin de votre autorisation pour écrire dans son dossier :
+%1
+
+Cliquez sur Autoriser pour la donner, ou choisissez un dossier qui le contient.</translation>
+    </message>
+</context>
+<context>
+    <name>FileReport</name>
+    <message>
+        <source>Error creating the report:
+%1</source>
+        <translation>Erreur lors de la création du rapport :
+%1</translation>
+    </message>
+    <message>
+        <source>Cannot open file
+%1
+
+%2</source>
+        <translation>Impossible d&apos;ouvrir le fichier
+%1
+
+%2</translation>
+    </message>
+</context>
+<context>
+    <name>FileReportDialog</name>
+    <message>
+        <source>File Compare Report</source>
+        <translation>Rapport de comparaison de fichiers</translation>
+    </message>
+    <message>
+        <source>Comparisons to include:</source>
+        <translation>Comparaisons à inclure :</translation>
+    </message>
+    <message>
+        <source>Report &amp;file:</source>
+        <translation>Fichier du &amp;rapport :</translation>
+    </message>
+    <message>
+        <source>&amp;Browse...</source>
+        <translation>&amp;Parcourir...</translation>
+    </message>
+    <message>
+        <source>&amp;Copy to clipboard</source>
+        <translation>&amp;Copier vers le presse-papiers</translation>
+    </message>
+    <message>
+        <source>Open report after &amp;generating</source>
+        <translation>Ouvrir le rapport après la &amp;génération</translation>
+    </message>
+    <message>
+        <source>&amp;Include all image pages</source>
+        <translation>&amp;Inclure toutes les pages d&apos;images</translation>
+    </message>
+    <message>
+        <source>\u24D8 The report uses the current comparison settings.</source>
+        <translation>\u24D8 Le rapport utilise les paramètres de comparaison actuels.</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>Save As</source>
+        <translation>Enregistrer sous</translation>
+    </message>
 </context>
 <context>
     <name>FilepathEdit</name>
@@ -1247,7 +1329,6 @@ Veuillez effacer le filtre d&apos;affichage ou modifier les paramètres de filtr
     </message>
     <message>
         <source>Clipboard at %1</source>
-        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
         <translation>Presse-papiers à %1</translation>
     </message>
     <message>
@@ -1256,7 +1337,7 @@ Veuillez effacer le filtre d&apos;affichage ou modifier les paramètres de filtr
     </message>
     <message>
         <source>All Files (*)</source>
-        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translatorcomment>After WinMerge&apos;s &quot;All Files (*.*)|*.*||&quot;.</translatorcomment>
         <translation>Tous les fichiers (*)</translation>
     </message>
 </context>
@@ -1359,7 +1440,7 @@ Veuillez effacer le filtre d&apos;affichage ou modifier les paramètres de filtr
     <name>FiltersDialog</name>
     <message>
         <source>File Filters (*.flt);;All Files (*)</source>
-        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translatorcomment>After WinMerge&apos;s &quot;File Filters (*.flt)|*.flt|All Files (*.*)|*.*||&quot;.</translatorcomment>
         <translation>Filtres de fichier (*.flt);;Tous les fichiers (*)</translation>
     </message>
     <message>
@@ -1847,6 +1928,31 @@ Le fichier est peut-être en lecture seule.</translation>
             <numerusform>%n éléments n&apos;ont pas pu être supprimés.</numerusform>
         </translation>
     </message>
+    <message>
+        <source>To write the report, LibreMerge needs your permission to write in this folder:
+%1
+
+Click Allow to give it, or pick a folder above it.</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Pour écrire le rapport, LibreMerge a besoin de votre autorisation pour écrire dans ce dossier :
+%1
+
+Cliquez sur Autoriser pour la donner, ou choisissez un dossier qui le contient.</translation>
+    </message>
+    <message>
+        <source>Failed to copy to clipboard.</source>
+        <translation>Échec de la copie dans le presse-papiers.</translation>
+    </message>
+    <message>
+        <source>Error creating the report:
+%1</source>
+        <translation>Erreur lors de la création du rapport :
+%1</translation>
+    </message>
+    <message>
+        <source>Report created successfully.</source>
+        <translation>Rapport créé avec succès.</translation>
+    </message>
     <message numerus="yes">
         <source>Copy %n item(s) (%1)? Overwritten files go to the Trash.</source>
         <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
@@ -1890,6 +1996,99 @@ Le fichier est peut-être en lecture seule.</translation>
             <numerusform>%n élément n&apos;a pas pu être mis à la Corbeille.</numerusform>
             <numerusform>%n éléments n&apos;ont pas pu être mis à la Corbeille.</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>FolderReport</name>
+    <message>
+        <source>Compare %1 with %2 and %3</source>
+        <translation>Comparer %1 avec %2 et %3</translation>
+    </message>
+    <message>
+        <source>Compare %1 with %2</source>
+        <translation>Comparer %1 avec %2</translation>
+    </message>
+    <message>
+        <source>HTML Files (*.htm *.html);;All Files (*)</source>
+        <translatorcomment>After WinMerge&apos;s &quot;HTML Files (*.htm,*.html)|*.htm;*.html|All Files (*.*)|*.*||&quot;.</translatorcomment>
+        <translation>Fichiers HTML (*.htm *.html);;Tous les fichiers (*)</translation>
+    </message>
+    <message>
+        <source>XML Files (*.xml);;All Files (*)</source>
+        <translatorcomment>After WinMerge&apos;s &quot;XML Files (*.xml)|*.xml|All Files (*.*)|*.*||&quot;.</translatorcomment>
+        <translation>Fichiers XML (*.xml);;Tous les fichiers (*)</translation>
+    </message>
+    <message>
+        <source>Text Files (*.csv *.asc *.rpt *.txt);;All Files (*)</source>
+        <translatorcomment>After WinMerge&apos;s &quot;Text Files (*.csv;*.asc;*.rpt;*.txt)|*.csv;*.asc;*.rpt;*.txt|All Files (*.*)|*.*||&quot;.</translatorcomment>
+        <translation>Fichiers texte (*.csv *.asc *.rpt *.txt);;Tous les fichiers (*)</translation>
+    </message>
+    <message>
+        <source>Comma-separated list</source>
+        <translation>Liste délimitée par des virgules</translation>
+    </message>
+    <message>
+        <source>Tab-separated list</source>
+        <translation>Liste délimitée par des tabulations</translation>
+    </message>
+    <message>
+        <source>Simple HTML</source>
+        <translation>HTML simple</translation>
+    </message>
+    <message>
+        <source>Simple XML</source>
+        <translation>XML simple</translation>
+    </message>
+    <message>
+        <source>Folder does not exist.</source>
+        <translation>Le dossier n&apos;existe pas.</translation>
+    </message>
+</context>
+<context>
+    <name>FolderReportDialog</name>
+    <message>
+        <source>Folder Compare Report</source>
+        <translation>Rapport de comparaison de dossiers</translation>
+    </message>
+    <message>
+        <source>Report &amp;file:</source>
+        <translation>Fichier du &amp;rapport :</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>Parcourir...</translation>
+    </message>
+    <message>
+        <source>&amp;Style:</source>
+        <translation>&amp;Style :</translation>
+    </message>
+    <message>
+        <source>&amp;Include file compare report</source>
+        <translation>&amp;Inclure le rapport de comparaison de fichier</translation>
+    </message>
+    <message>
+        <source>&amp;Copy to clipboard</source>
+        <translation>&amp;Copier vers le presse-papiers</translation>
+    </message>
+    <message>
+        <source>Open report after &amp;generating</source>
+        <translation>Ouvrir le rapport après la &amp;génération</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>Save As</source>
+        <translation>Enregistrer sous</translation>
+    </message>
+    <message>
+        <source>Specify an output file.</source>
+        <translation>Indiquer un fichier de sortie.</translation>
     </message>
 </context>
 <context>
@@ -2880,7 +3079,6 @@ Le fichier est peut-être en lecture seule.</translation>
     </message>
     <message>
         <source>Pt: (%1, %2)  RGBA: (%3, %4, %5, %6)  </source>
-        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
         <translation>Pt : (%1, %2)  RGBA : (%3, %4, %5, %6)  </translation>
     </message>
     <message>
@@ -2895,7 +3093,6 @@ Le fichier est peut-être en lecture seule.</translation>
     </message>
     <message>
         <source>Rc: (%1, %2)  </source>
-        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
         <translation>Rc : (%1, %2)  </translation>
     </message>
     <message>
@@ -2905,12 +3102,10 @@ Le fichier est peut-être en lecture seule.</translation>
     </message>
     <message>
         <source>Flipped: %1  </source>
-        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
         <translation>Inversé : %1  </translation>
     </message>
     <message>
         <source>Rotated: %1  </source>
-        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
         <translation>Rotation : %1  </translation>
     </message>
     <message>
@@ -3416,6 +3611,10 @@ Le fichier est peut-être en lecture seule.</translation>
         <translation>&amp;Marqueur...</translation>
     </message>
     <message>
+        <source>Report created successfully.</source>
+        <translation>Rapport créé avec succès.</translation>
+    </message>
+    <message>
         <source>&amp;New</source>
         <translation>&amp;Nouveau</translation>
     </message>
@@ -3810,6 +4009,14 @@ Le fichier est peut-être en lecture seule.</translation>
         <translation>&amp;Filtres...</translation>
     </message>
     <message>
+        <source>&amp;Generate Patch...</source>
+        <translation>&amp;Générer un correctif...</translation>
+    </message>
+    <message>
+        <source>Generate &amp;Report...</source>
+        <translation>Générer un &amp;rapport...</translation>
+    </message>
+    <message>
         <source>LibreMerge on &amp;GitHub</source>
         <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
         <translation>LibreMerge sur &amp;GitHub</translation>
@@ -3899,6 +4106,25 @@ Le fichier est peut-être en lecture seule.</translation>
 %2</translation>
     </message>
     <message>
+        <source>To write the report, LibreMerge needs your permission to write in this folder:
+%1
+
+Click Allow to give it, or pick a folder above it.</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Pour écrire le rapport, LibreMerge a besoin de votre autorisation pour écrire dans ce dossier :
+%1
+
+Cliquez sur Autoriser pour la donner, ou choisissez un dossier qui le contient.</translation>
+    </message>
+    <message>
+        <source>Save all files first.
+
+Creating a patch requires no unsaved changes.</source>
+        <translation>Sauvegardez d&apos;abord tous les fichiers.
+
+La création d&apos;un correctif nécessite que toute modification soit enregistrée.</translation>
+    </message>
+    <message>
         <source>Select Files or Folders</source>
         <translation>Sélectionner des fichiers ou dossiers</translation>
     </message>
@@ -3906,6 +4132,11 @@ Le fichier est peut-être en lecture seule.</translation>
         <source>Close all %1 comparison tabs?</source>
         <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
         <translation>Fermer les %1 onglets de comparaison ?</translation>
+    </message>
+    <message>
+        <source>&amp;Support LibreMerge...</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>So&amp;utenir LibreMerge...</translation>
     </message>
 </context>
 <context>
@@ -3944,6 +4175,10 @@ Reload?</source>
 depuis la dernière analyse.
 
 Recharger ?</translation>
+    </message>
+    <message>
+        <source>Report file already exists. Overwrite?</source>
+        <translation>Voulez-vous écraser le fichier de rapport existant ?</translation>
     </message>
     <message>
         <source>Unable to backup original file:
@@ -4014,6 +4249,24 @@ Définissez &quot;Ignorer les différences d&apos;EOL (Windows/Unix/Mac)&quot; d
     <message>
         <source>Same file is opened in both panes.</source>
         <translation>Le même fichier est ouvert dans les deux volets.</translation>
+    </message>
+    <message>
+        <source>Some selected items are identical or skipped.
+Process only items with differences?</source>
+        <translation>Certains éléments sélectionnés sont identiques ou ont été ignorés.
+Traiter uniquement les éléments présentant des différences ?</translation>
+    </message>
+    <message>
+        <source>Cannot create patch from binary files.</source>
+        <translation>Impossible de créer un correctif à partir de fichiers binaires.</translation>
+    </message>
+    <message>
+        <source>Patch file already exists. Overwrite?</source>
+        <translation>Voulez-vous écraser le fichier de correctif existant ?</translation>
+    </message>
+    <message>
+        <source>Patch file written.</source>
+        <translation>Le fichier de correctif a été écrit avec succès.</translation>
     </message>
     <message>
         <source>Create matching folder:
@@ -4747,7 +5000,7 @@ Vérification de l&apos;identité binaire...</translation>
     </message>
     <message>
         <source>Options files (*.ini);;All Files (*)</source>
-        <translatorcomment>After WinMerge&apos;s &quot;Fichiers de préférences (*.ini)|*.ini|Tous les fichiers (*.*)|*.*||&quot;.</translatorcomment>
+        <translatorcomment>After WinMerge&apos;s &quot;Options files (*.ini)|*.ini|All Files (*.*)|*.*||&quot;.</translatorcomment>
         <translation>Fichiers de préférences (*.ini);;Tous les fichiers (*)</translation>
     </message>
     <message>
@@ -5331,19 +5584,196 @@ Restart required.&quot;.</translatorcomment>
     </message>
     <message>
         <source>Enable archive file support</source>
+        <translatorcomment>After WinMerge&apos;s &quot;&amp;Enable archive file support&quot;.</translatorcomment>
         <translation>Activer le support d&apos;archives</translation>
     </message>
     <message>
         <source>Detect archive type from file signature</source>
+        <translatorcomment>After WinMerge&apos;s &quot;&amp;Detect archive type from file signature&quot;.</translatorcomment>
         <translation>Détecter le type d&apos;archive d&apos;après la signature du fichier</translation>
+    </message>
+    <message>
+        <source>Folders LibreMerge may open</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Dossiers que LibreMerge peut ouvrir</translation>
+    </message>
+    <message>
+        <source>LibreMerge opens the files and folders you pick, drop on it or open it with, and those in these folders without asking.</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>LibreMerge ouvre les fichiers et dossiers que vous choisissez, déposez dessus ou ouvrez avec lui, et ceux de ces dossiers sans demander.</translation>
+    </message>
+    <message>
+        <source>&amp;Add...</source>
+        <translatorcomment>After WinMerge&apos;s &quot;Add&quot;.</translatorcomment>
+        <translation>&amp;Ajouter...</translation>
+    </message>
+    <message>
+        <source>Re&amp;move</source>
+        <translatorcomment>After WinMerge&apos;s &quot;Remove&quot;.</translatorcomment>
+        <translation>&amp;Retirer</translation>
     </message>
 </context>
 <context>
     <name>PaneSearch</name>
     <message>
         <source>Cannot find string &quot;%1&quot;.</source>
-        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
         <translation>Chaîne &quot;%1&quot; non trouvée.</translation>
+    </message>
+</context>
+<context>
+    <name>PatchDialog</name>
+    <message>
+        <source>Patch Generator</source>
+        <translation>Générateur de correctif</translation>
+    </message>
+    <message>
+        <source>Comparisons to include:</source>
+        <translation>Comparaisons à inclure :</translation>
+    </message>
+    <message>
+        <source>File...</source>
+        <translatorcomment>After WinMerge&apos;s &quot;File&quot;.</translatorcomment>
+        <translation>Fichier...</translation>
+    </message>
+    <message>
+        <source>Folder...</source>
+        <translatorcomment>After WinMerge&apos;s &quot;Folder&quot;.</translatorcomment>
+        <translation>Dossier...</translation>
+    </message>
+    <message>
+        <source>File&amp;1:</source>
+        <translation>Fichier&amp;1 :</translation>
+    </message>
+    <message>
+        <source>&amp;Browse...</source>
+        <translation>&amp;Parcourir...</translation>
+    </message>
+    <message>
+        <source>File&amp;2:</source>
+        <translation>Fichier&amp;2 :</translation>
+    </message>
+    <message>
+        <source>Br&amp;owse...</source>
+        <translation>Parc&amp;ourir...</translation>
+    </message>
+    <message>
+        <source>&amp;Copy to clipboard</source>
+        <translation>&amp;Copier vers le presse-papiers</translation>
+    </message>
+    <message>
+        <source>&amp;Swap</source>
+        <translation>&amp;Intervertir</translation>
+    </message>
+    <message>
+        <source>&amp;Append to existing file</source>
+        <translation>&amp;Ajouter au fichier existant</translation>
+    </message>
+    <message>
+        <source>&amp;Result:</source>
+        <translation>&amp;Résultat :</translation>
+    </message>
+    <message>
+        <source>Bro&amp;wse...</source>
+        <translatorcomment>After WinMerge&apos;s &quot;Bro&amp;wse...&quot;.</translatorcomment>
+        <translation>Parco&amp;urir...</translation>
+    </message>
+    <message>
+        <source>&amp;Format</source>
+        <translation>&amp;Format</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normal</translation>
+    </message>
+    <message>
+        <source>Context</source>
+        <translation>Contexte</translation>
+    </message>
+    <message>
+        <source>Unified</source>
+        <translation>Unifié</translation>
+    </message>
+    <message>
+        <source>St&amp;yle:</source>
+        <translation>St&amp;yle :</translation>
+    </message>
+    <message>
+        <source>&amp;Context:</source>
+        <translation>&amp;Contexte :</translation>
+    </message>
+    <message>
+        <source>Inclu&amp;de command line</source>
+        <translation>Inclure la ligne de comman&amp;de</translation>
+    </message>
+    <message>
+        <source>Open in e&amp;xternal editor</source>
+        <translation>Ouvrir dans l&apos;éditeur e&amp;xterne</translation>
+    </message>
+    <message>
+        <source>Defaults</source>
+        <translation>Par défaut</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>[%1 files selected]</source>
+        <translation>[%1 fichiers sélectionnés]</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Ouvrir</translation>
+    </message>
+    <message>
+        <source>All Files (*)</source>
+        <translatorcomment>After WinMerge&apos;s &quot;All Files (*.*)|*.*||&quot;.</translatorcomment>
+        <translation>Tous les fichiers (*)</translation>
+    </message>
+    <message>
+        <source>Save As</source>
+        <translation>Enregistrer sous</translation>
+    </message>
+    <message>
+        <source>Output path is not absolute: %1</source>
+        <translation>Le chemin spécifié n&apos;est pas un chemin absolu : %1</translation>
+    </message>
+</context>
+<context>
+    <name>PatchTool</name>
+    <message>
+        <source>To write the patch file, LibreMerge needs your permission to write in this folder:
+%1
+
+Click Allow to give it, or pick a folder above it.</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Pour écrire le fichier de correctif, LibreMerge a besoin de votre autorisation pour écrire dans ce dossier :
+%1
+
+Cliquez sur Autoriser pour la donner, ou choisissez un dossier qui le contient.</translation>
+    </message>
+    <message>
+        <source>Folder does not exist.</source>
+        <translation>Le dossier n&apos;existe pas.</translation>
+    </message>
+    <message>
+        <source>The patch file cannot be one of the compared files:
+%1</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Le fichier de correctif ne peut pas être l&apos;un des fichiers comparés :
+%1</translation>
+    </message>
+    <message>
+        <source>An error occurred while comparing files.</source>
+        <translation>Une erreur s&apos;est produite lors de la comparaison des fichiers.</translation>
+    </message>
+    <message>
+        <source>Could not write to file %1.</source>
+        <translation>Impossible d&apos;écrire dans le fichier %1.</translation>
     </message>
 </context>
 <context>
@@ -5515,7 +5945,7 @@ de 2	à 2
     </message>
     <message>
         <source>Tab-Separated Values (*.tsv *.txt);;All Files (*)</source>
-        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translatorcomment>After WinMerge&apos;s &quot;Tab-Separated Values (*.tsv;*.txt)|*.tsv;*.txt|All Files (*.*)|*.*||&quot;.</translatorcomment>
         <translation>Valeurs séparées par des tabulations (*.tsv *.txt);;Tous les fichiers (*)</translation>
     </message>
     <message>
@@ -5524,6 +5954,48 @@ de 2	à 2
         <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
         <translation>Échec lors de la création du fichier :
 %1</translation>
+    </message>
+</context>
+<context>
+    <name>SandboxAccess</name>
+    <message>
+        <source>Allow</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Autoriser</translation>
+    </message>
+    <message>
+        <source>LibreMerge needs your permission to open the folder:
+%1
+
+Click Allow to let it open this folder, or pick a folder above it.</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>LibreMerge a besoin de votre autorisation pour ouvrir le dossier :
+%1
+
+Cliquez sur Autoriser pour qu&apos;il puisse ouvrir ce dossier, ou choisissez un dossier qui le contient.</translation>
+    </message>
+    <message>
+        <source>LibreMerge needs your permission to open:
+%1
+
+Click Allow to let it open the folder shown, or pick a folder above it.</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>LibreMerge a besoin de votre autorisation pour ouvrir :
+%1
+
+Cliquez sur Autoriser pour qu&apos;il puisse ouvrir le dossier affiché, ou choisissez un dossier qui le contient.</translation>
+    </message>
+    <message>
+        <source>The folder picked does not hold:
+%1</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Le dossier choisi ne contient pas :
+%1</translation>
+    </message>
+    <message>
+        <source>Pick a folder for LibreMerge to open, with the files and folders in it.</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Choisissez un dossier que LibreMerge pourra ouvrir, avec les fichiers et dossiers qu&apos;il contient.</translation>
     </message>
 </context>
 <context>
@@ -6002,7 +6474,6 @@ Veuillez effacer le filtre d&apos;affichage ou modifier les paramètres de filtr
     </message>
     <message>
         <source>Marker Color %1</source>
-        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
         <translation>Couleur du marqueur %1</translation>
     </message>
     <message>
@@ -6030,6 +6501,89 @@ Veuillez effacer le filtre d&apos;affichage ou modifier les paramètres de filtr
     <message>
         <source>Cancel</source>
         <translation>Annuler</translation>
+    </message>
+</context>
+<context>
+    <name>TipJarDialog</name>
+    <message>
+        <source>Support LibreMerge</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Soutenir LibreMerge</translation>
+    </message>
+    <message>
+        <source>LibreMerge is free software, and every part of it is there for everyone. If it helps you, you can leave a tip to support its development. A tip unlocks nothing: it is a thank-you.</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>LibreMerge est un logiciel libre, et tout ce qu&apos;il offre est là pour tout le monde. S&apos;il vous est utile, vous pouvez laisser un pourboire pour soutenir son développement. Un pourboire ne débloque rien : c&apos;est un remerciement.</translation>
+    </message>
+    <message>
+        <source>Try Again</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Réessayer</translation>
+    </message>
+    <message>
+        <source>Small Tip</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Petit pourboire</translation>
+    </message>
+    <message>
+        <source>Medium Tip</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Pourboire moyen</translation>
+    </message>
+    <message>
+        <source>Large Tip</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Grand pourboire</translation>
+    </message>
+    <message>
+        <source>Generous Tip</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Pourboire généreux</translation>
+    </message>
+    <message>
+        <source>Asking the App Store for the prices...</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Demande des prix à l&apos;App Store...</translation>
+    </message>
+    <message>
+        <source>The App Store has no tips for LibreMerge at the moment.</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>L&apos;App Store n&apos;a pas de pourboires pour LibreMerge pour le moment.</translation>
+    </message>
+    <message>
+        <source>The App Store could not be reached: %1</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Impossible de joindre l&apos;App Store : %1</translation>
+    </message>
+    <message>
+        <source>Purchases are turned off on this Mac, in Screen Time&apos;s content and privacy restrictions.</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Les achats sont désactivés sur ce Mac, dans les restrictions de contenu et de confidentialité de Temps d&apos;écran.</translation>
+    </message>
+    <message>
+        <source>Waiting for the App Store...</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>En attente de l&apos;App Store...</translation>
+    </message>
+    <message>
+        <source>Thank you for your tip!</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Merci pour votre pourboire !</translation>
+    </message>
+    <message>
+        <source>Your tip is waiting for approval, and goes through once it is approved.</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Votre pourboire attend une approbation et sera effectué dès qu&apos;il sera approuvé.</translation>
+    </message>
+    <message>
+        <source>The tip did not go through.</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Le pourboire n&apos;a pas abouti.</translation>
+    </message>
+    <message>
+        <source>The tip did not go through: %1</source>
+        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
+        <translation>Le pourboire n&apos;a pas abouti : %1</translation>
     </message>
 </context>
 </TS>

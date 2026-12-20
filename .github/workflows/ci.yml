@@ -1,9 +1,14 @@
 name: CI
 
+# LM4BSD BEGIN — This fork keeps the upstream jobs disabled.
+# on:
+#   push:
+#     branches: [main]
+#   pull_request:
+# LM4BSD REPLACEMENT
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
+# LM4BSD END
 
 jobs:
   macos:

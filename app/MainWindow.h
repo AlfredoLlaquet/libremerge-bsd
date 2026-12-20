@@ -2,6 +2,8 @@
 #pragma once
 
 #include <functional>
+#include <memory>
+#include <vector>
 #include <optional>
 #include <QElapsedTimer>
 #include <QHash>
@@ -12,6 +14,7 @@
 
 #include "CommandLine.h"
 #include "FileOps.h"
+#include "TempFile.h"
 
 class QFileSystemWatcher;
 class QTabWidget;
@@ -177,6 +180,13 @@ private slots:
 	void openProject();
 	void showOptions();
 	void showFilters();
+	/** CMainFrame::OnToolsGeneratePatch, or the folder comparison's in
+	    front: the patch dialog with the comparisons' files. */
+	void generatePatch();
+	/** CMainFrame::OnToolsGenerateReport: the report dialog with every
+	    open file comparison, the one in front checked, then one HTML page
+	    of those picked. */
+	void generateFileReport();
 	void closeTab(int index);
 
 private:
@@ -224,6 +234,9 @@ private:
 	void rememberProject(const QString &path);
 
 	QTabWidget *m_tabs;
+	/** The file reports written to temporary files for the clipboard,
+	    deleted at the end (CMainFrame::m_tempFiles). */
+	std::vector<std::unique_ptr<TempFile>> m_reportTempFiles;
 	// the tabs in MDI's Z order: the most recently current first
 	QList<QPointer<QWidget>> m_tabHistory;
 	QMenu *m_helpMenu = nullptr;

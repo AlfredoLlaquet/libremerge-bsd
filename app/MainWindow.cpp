@@ -7,6 +7,7 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
+#include <QDesktopServices>
 #include <QVBoxLayout>
 #include <QCheckBox>
 #include <QComboBox>
@@ -50,7 +51,12 @@
 #include "BinaryFiles.h"
 #include "ImageFormats.h"
 #include "MessageBoxes.h"
+#include "Icons.h"
+#include "FileReport.h"
+#include "FileReportDialog.h"
+#include "PatchTool.h"
 #include "ProjectFile.h"
+#include "SandboxAccess.h"
 #include "OptionsDialog.h"
 #include "AboutDialog.h"
 #include "ArchiveCompare.h"
@@ -60,6 +66,8 @@
 #include "ShellIntegration.h"
 #include "StarPrompt.h"
 #include "Theme.h"
+#include "TipJar.h"
+#include "TipJarDialog.h"
 #ifdef Q_OS_MACOS
 #include "MacPlatform.h"
 #endif
@@ -1097,6 +1105,29 @@ MainWindow::MainWindow(QWidget *parent)
 	QMenu *toolsMenu = menuBar()->addMenu(tr("&Tools"));
 	addMenuAction(toolsMenu, tr("&Filters..."), QKeySequence(),
 		[this]() { showFilters(); });
+	// always on, with a comparison or none, as in WinMerge
+	addMenuAction(toolsMenu, tr("&Generate Patch..."), QKeySequence(),
+		[this]() { generatePatch(); })
+		->setObjectName(QStringLiteral("toolsGeneratePatch"));
+	// a folder comparison's, while none runs (upstream's is always on),
+	// or the file comparisons' (CMainFrame's)
+	QAction *reportAction = addMenuAction(toolsMenu, tr("Generate &Report..."), QKeySequence(),
+		[this]() {
+			if (auto *folder = qobject_cast<FolderCompareView *>(m_tabs->currentWidget()))
+				folder->generateReport();
+			else if (lm::reportDocType(m_tabs->currentWidget()) != lm::ReportDocType::Unknown)
+				generateFileReport();
+		});
+	reportAction->setObjectName(QStringLiteral("toolsGenerateReport"));
+	const auto syncReportAction = [this, reportAction]() {
+		QWidget *page = m_tabs->currentWidget();
+		auto *folder = qobject_cast<FolderCompareView *>(page);
+		reportAction->setEnabled(folder != nullptr ? !folder->isComparing()
+			: lm::reportDocType(page) != lm::ReportDocType::Unknown);
+	};
+	connect(toolsMenu, &QMenu::aboutToShow, this, syncReportAction);
+	connect(m_tabs, &QTabWidget::currentChanged, this, syncReportAction);
+	syncReportAction();
 
 	QMenu *helpMenu = menuBar()->addMenu(tr("&Help"));
 	m_helpMenu = helpMenu;
@@ -1112,6 +1143,14 @@ MainWindow::MainWindow(QWidget *parent)
 	addMenuAction(helpMenu, tr("Help &Translate"), QKeySequence(),
 		[]() { lm::openProjectPage(lm::projectTranslationsPage()); })
 		->setObjectName(QStringLiteral("helpTranslate"));
+	// the Mac App Store edition's tips (TipJar.cpp), LibreMerge's own
+	if (lm::tipsAvailable())
+		addMenuAction(helpMenu, tr("&Support LibreMerge..."), QKeySequence(),
+			[this]() {
+				TipJarDialog dialog(this);
+				dialog.exec();
+			})
+			->setObjectName(QStringLiteral("helpSupport"));
 	helpMenu->addSeparator();
 	QAction *aboutAction = helpMenu->addAction(tr("&About LibreMerge"));
 	aboutAction->setMenuRole(QAction::AboutRole);
@@ -1176,44 +1215,23 @@ void MainWindow::openFileComparison(const QStringList &paths, const QList<bool> 
 	// the first one the image patterns take opening the image comparison
 	// (2-way or 3-way), or the first one the binary patterns take the
 	// binary one; a side with no file (an item of a folder comparison on
-	// one side only) takes none. The table patterns come after
-	if (!forceText && (paths.size() == 2 || paths.size() == 3))
-	{
-		for (const QString &path : paths)
-		{
-			if (lm::isImageFile(path))
-			{
-				openImageComparison(paths, readOnly);
-				return;
-			}
-			if (lm::matchesBinaryFilePatterns(path))
-			{
-				openHexComparison(paths, readOnly);
-				return;
-			}
-		}
-	}
-
-	// a file that the Table options' patterns take makes the comparison a
-	// table one, side-by-side grids, two or three (WinMerge's
-	// SetTableProperties: one table file is enough); "Open as Text" in the
-	// table view forces the text path
-	if (!forceText && (paths.size() == 2 || paths.size() == 3)
-		&& std::any_of(paths.cbegin(), paths.cend(), [](const QString &path) {
-			return lm::tablePropertiesByFileName(path).isTable;
-		}))
-	{
-		openTableComparison(paths);
-		return;
-	}
-
-	// binary content opens the binary comparison too (LibreMerge's own:
+	// one side only) takes none. The table patterns come after (one table
+	// file is enough, SetTableProperties; "Open as Text" in the table view
+	// forces the text path), then binary content (LibreMerge's own:
 	// WinMerge shows it as text unless the patterns say otherwise)
-	if ((paths.size() == 2 || paths.size() == 3)
-		&& std::any_of(paths.cbegin(), paths.cend(), lm::looksBinary))
+	switch (lm::fileComparisonKind(paths, forceText))
 	{
+	case lm::FileComparisonKind::Image:
+		openImageComparison(paths, readOnly);
+		return;
+	case lm::FileComparisonKind::Binary:
 		openHexComparison(paths, readOnly);
 		return;
+	case lm::FileComparisonKind::Table:
+		openTableComparison(paths);
+		return;
+	case lm::FileComparisonKind::Text:
+		break;
 	}
 
 	auto *view = new FileCompareView(this);
@@ -1576,6 +1594,10 @@ void MainWindow::describeSides(QWidget *page, const QStringList &descriptions)
 void MainWindow::openFromCommandLine(const lm::CommandLine &cmd)
 {
 	using Cmd = lm::CommandLine;
+	// in the App Sandbox, paths of the command line and of the Finder's
+	// menu come with no access: asked for, or nothing opens
+	if (!lm::ensureAccess(this, cmd.paths))
+		return;
 	m_escShutdown = cmd.escShutdown;
 	m_exitIfNoDiff = cmd.exitIfNoDiff;
 	m_openingCommandLine = &cmd;
@@ -1655,6 +1677,27 @@ void MainWindow::openFromCommandLine(const lm::CommandLine &cmd)
 	if (page == nullptr || (page == before && m_tabs->count() == count))
 		return;
 	describeSides(page, descriptions);
+	// -or: the folder comparison's report, as it ends (ShowDirDoc)
+	if (!cmd.reportFile.isEmpty())
+	{
+		if (auto *folder = qobject_cast<FolderCompareView *>(page))
+			folder->setReportFile(cmd.reportFile);
+		else if (lm::reportDocType(page) != lm::ReportDocType::Unknown)
+		{
+			// GenerateDocumentReport once the comparison is open (after its
+			// first difference is chosen): no dialog, no message, its error
+			// on the terminal as upstream's goes to the log
+			const QString reportFile = cmd.reportFile;
+			QPointer<QWidget> target = page;
+			QTimer::singleShot(0, this, [target, reportFile]() {
+				if (target == nullptr)
+					return;
+				QString error;
+				if (!lm::writeFileReport({ target.data() }, reportFile, lm::fileReportOptions(), &error))
+					fprintf(stderr, "%s\n", qPrintable(error));
+			});
+		}
+	}
 	if (!cmd.outputPath.isEmpty())
 	{
 		if (auto *file = qobject_cast<FileCompareView *>(page))
@@ -2327,6 +2370,45 @@ void MainWindow::rescanFileComparisons()
 	}
 }
 
+/** WinMerge's Tools > Generate Patch (CMainFrame::OnToolsGeneratePatch,
+    or CDirView's for a folder comparison in front). */
+void MainWindow::generatePatch()
+{
+	if (auto *folder = qobject_cast<FolderCompareView *>(m_tabs->currentWidget()))
+	{
+		folder->generatePatch();
+		return;
+	}
+	// every comparison of text or of a table, the one in front checked:
+	// their files as they are on disk, the first two of three
+	QList<lm::PatchFiles> items;
+	bool modified = false;
+	for (int i = 0; i < m_tabs->count(); ++i)
+	{
+		QWidget *page = m_tabs->widget(i);
+		auto *file = qobject_cast<FileCompareView *>(page);
+		auto *table = qobject_cast<TableCompareView *>(page);
+		if (file == nullptr && table == nullptr)
+			continue;
+		const QStringList paths = file != nullptr ? file->paths() : table->paths();
+		modified = modified || (file != nullptr ? file->isModified() : table->isModified());
+		lm::PatchFiles item;
+		item.lfile = paths.value(0);
+		item.rfile = paths.value(1);
+		item.title = file != nullptr ? file->tabTitle() : table->tabTitle();
+		item.checked = page == m_tabs->currentWidget();
+		const int diffs = file != nullptr ? file->diffCount() : table->diffCount();
+		item.diffStatus = static_cast<int>(diffs == 0 ? lm::DiffImage::TextSame : lm::DiffImage::TextDiff);
+		items.append(item);
+	}
+	if (modified)
+	{
+		lm::showError(this, tr("Save all files first.\n\nCreating a patch requires no unsaved changes."));
+		return;
+	}
+	lm::createPatch(this, items);
+}
+
 /** WinMerge's Tools > Filters (CMainFrame::OnToolsFilters): the file, line
     and substitution filters, saved on OK and applied at once to the kind
     of comparison in front. */
@@ -2410,6 +2492,10 @@ void MainWindow::rememberComparison(const QStringList &paths)
 
 void MainWindow::reopenComparison(const QStringList &paths)
 {
+	// in the App Sandbox, the access kept from when they were opened, or
+	// asked for again
+	if (!lm::ensureAccess(this, paths))
+		return;
 	// 2- and 3-way folder comparisons, archives included (a 3-way folder
 	// entry used to reopen as a file comparison)
 	if (paths.size() == 1)
@@ -2453,7 +2539,7 @@ void MainWindow::openProject()
 
 bool MainWindow::openProjectFile(const QString &path)
 {
-	if (path.isEmpty())
+	if (path.isEmpty() || !lm::ensureAccess(this, { path }))
 		return false;
 	lm::ProjectFile project;
 	QString error;
@@ -2465,6 +2551,13 @@ bool MainWindow::openProjectFile(const QString &path)
 				NewComparisonView::tr("Unknown error opening project file.") + error));
 		return false;
 	}
+	// in the App Sandbox, the paths of every item, asked for at once
+	QStringList allPaths;
+	for (const lm::ProjectFileItem &item : project.items)
+		for (const QString &side : item.paths())
+			allPaths.append(lm::ProjectFile::resolvePath(side, path));
+	if (!lm::ensureAccess(this, allPaths))
+		return false;
 	COptionsMgr *mgr = GetOptionsMgr();
 	using Options::Project::Item;
 	const auto open = [mgr](Item what) {
@@ -2707,6 +2800,10 @@ NewComparisonView *MainWindow::createSelectorTab()
 					using WindowType = lm::CommandLine::WindowType;
 					const QStringList &selected = request.paths;
 					const QList<bool> &readOnly = request.readOnly;
+					// in the App Sandbox, typed or recent paths asked for,
+					// picked ones kept for later runs
+					if (!lm::ensureAccess(this, selected))
+						return;
 					// one file alone: WinMerge's self-compare, which
 					// leaves the selection open whatever the option
 					if (selected.size() == 1)
@@ -2767,7 +2864,8 @@ void MainWindow::gotoFirstDifference()
 
 void MainWindow::handleIncomingPaths(const QStringList &paths)
 {
-	if (paths.isEmpty())
+	// in the App Sandbox, the dropped and opened ones kept for later runs
+	if (paths.isEmpty() || !lm::ensureAccess(this, paths))
 		return;
 
 	// a project file alone opens, as CMainFrame::OnDropFiles does with one
@@ -3134,6 +3232,68 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 		return true;
 	}
 	return QMainWindow::eventFilter(watched, event);
+}
+
+void MainWindow::generateFileReport()
+{
+	// every file comparison, as GetAllMergeDocuments: the text and table
+	// ones, the binary, then the image ones, each in the tabs' order
+	QList<FileReportDialog::Item> items;
+	QWidget *active = m_tabs->currentWidget();
+	for (const lm::ReportDocType type : { lm::ReportDocType::Text, lm::ReportDocType::Binary,
+			lm::ReportDocType::Image })
+	{
+		for (int i = 0; i < m_tabs->count(); ++i)
+		{
+			QWidget *page = m_tabs->widget(i);
+			const lm::ReportDocType pageType = lm::reportDocType(page);
+			const bool matches = type == lm::ReportDocType::Text
+				? (pageType == lm::ReportDocType::Text || pageType == lm::ReportDocType::Table)
+				: pageType == type;
+			if (!matches)
+				continue;
+			FileReportDialog::Item item;
+			item.title = lm::reportItemTitle(page);
+			item.view = page;
+			item.checked = page == active;
+			item.icon = lm::diffImage(lm::reportItemImage(page));
+			items.append(item);
+		}
+	}
+	FileReportDialog dialog(items, this);
+	if (!lm::runFileReportDialog(dialog))
+		return;
+	const QList<QWidget *> views = dialog.selectedViews();
+	if (views.isEmpty())
+		return;
+	QString path = dialog.reportFile();
+	if (path.isEmpty())
+	{
+		auto temp = std::make_unique<TempFile>();
+		path = QString::fromStdString(temp->Create(String(), ".html"));
+		m_reportTempFiles.push_back(std::move(temp));
+	}
+	else
+	{
+		lm::ensureWriteAccess(this, path, tr(
+			"To write the report, LibreMerge needs your permission "
+			"to write in this folder:\n%1\n\n"
+			"Click Allow to give it, or pick a folder above it."));
+	}
+	QApplication::setOverrideCursor(Qt::WaitCursor);
+	QString error;
+	bool ok = lm::writeFileReport(views, path, lm::fileReportOptions(), &error);
+	if (ok && dialog.copyToClipboard())
+		ok = lm::copyFileReportToClipboard(path, &error);
+	QApplication::restoreOverrideCursor();
+	if (!ok)
+	{
+		lm::showError(this, error);
+		return;
+	}
+	lm::showInformation(this, tr("Report created successfully."));
+	if (dialog.openReport())
+		QDesktopServices::openUrl(QUrl::fromLocalFile(path));
 }
 
 void MainWindow::closeTab(int index)

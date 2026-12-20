@@ -25,7 +25,8 @@ test ! -e /usr/local/bin/libremerge
 cd ../previous
 pkg install -y "./$previous"
 test "$(pkg query '%v' libremerge)" = "$previous_version"
-test -x /usr/local/share/kio/servicemenus/libremerge.desktop
+test -f /usr/local/share/applications/libremerge.desktop
+test ! -e /usr/local/share/kio/servicemenus/libremerge.desktop
 su lmtest -c 'mkdir -p ~/.config/LibreMerge && printf "[Appearance]\nTheme=dark\n" > ~/.config/LibreMerge/LibreMerge.conf'
 cd ../release
 pkg install -y "./$candidate"

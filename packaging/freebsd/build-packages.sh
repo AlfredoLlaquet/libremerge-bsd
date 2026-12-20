@@ -36,6 +36,9 @@ su lmbuild -c '
   stage=$(mktemp -d)
   menu="$stage/usr/local/share/kio/servicemenus/libremerge.desktop"
   mkdir -p "$(dirname "$menu")"
+  git show v1.7.0-bsd.1:packaging/linux/libremerge-servicemenu.desktop > "$menu"
+  DESTDIR="$stage" cmake --install build
+  test ! -e "$menu"
   echo "Local command" > "$menu"
   DESTDIR="$stage" cmake --install build
   echo "Local command" | cmp - "$menu"

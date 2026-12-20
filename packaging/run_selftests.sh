@@ -110,8 +110,13 @@ run_one selftest-auto-indent
 run_one selftest-window-placement
 run_one selftest-trash-portal
 run_one selftest-backup
+run_one selftest-patch
+run_one selftest-folder-report
+run_one selftest-file-report
 run_one selftest-options-file
 run_one selftest-shell-integration
+run_one selftest-sandbox-access
+run_one selftest-tip-jar
 run_one selftest-eol
 run_one selftest-command-line
 run_one selftest-subfolders
@@ -153,8 +158,9 @@ run_one selftest-show-filters
 # LIBREMERGE_LANGUAGE=es run_one selftest-app-menu
 # LIBREMERGE_LANGUAGE=ca run_one selftest-app-menu
 # LIBREMERGE_LANGUAGE=fr run_one selftest-app-menu
+# LIBREMERGE_LANGUAGE=zh_CN run_one selftest-app-menu
 # LM4BSD REPLACEMENT
-for lang in pt_BR de es ca fr; do
+for lang in pt_BR de es ca fr zh_CN; do
   run_one --language "$lang" selftest-app-menu
 done
 # LM4BSD END
@@ -186,19 +192,21 @@ run_one selftest-line-filter
 run_one selftest-theme
 run_one selftest-menu-roles
 # LM4BSD BEGIN — Scope the override to each catalog under test.
+# LIBREMERGE_LANGUAGE=en run_one selftest-qt-i18n
 # LIBREMERGE_LANGUAGE=pt_BR run_one selftest-qt-i18n
 # LIBREMERGE_LANGUAGE=de run_one selftest-qt-i18n
 # LIBREMERGE_LANGUAGE=es run_one selftest-qt-i18n
 # LIBREMERGE_LANGUAGE=ca run_one selftest-qt-i18n
 # LIBREMERGE_LANGUAGE=fr run_one selftest-qt-i18n
+# LIBREMERGE_LANGUAGE=zh_CN run_one selftest-qt-i18n
 # LM4BSD REPLACEMENT
-for lang in pt_BR de es ca fr; do
+for lang in en pt_BR de es ca fr zh_CN; do
   run_one --language "$lang" selftest-qt-i18n
 done
 # LM4BSD END
 # the accelerator letters of the menus, one item each, in every catalog
 # (English keeps WinMerge's letters as they stand)
-for lang in pt_BR de es ca fr; do
+for lang in pt_BR de es ca fr zh_CN; do
   # LM4BSD BEGIN
   #   LIBREMERGE_LANGUAGE=$lang run_one selftest-menu-mnemonics
   # LM4BSD REPLACEMENT
@@ -206,7 +214,7 @@ for lang in pt_BR de es ca fr; do
   # LM4BSD END
 done
 # (the request for a star and the Help menu's pages, in every language)
-for lang in en pt_BR de es ca fr; do
+for lang in en pt_BR de es ca fr zh_CN; do
   # LM4BSD BEGIN
   #   LIBREMERGE_LANGUAGE=$lang run_one selftest-star-prompt
   # LM4BSD REPLACEMENT

@@ -1,4 +1,5 @@
-In this file, the agents must maintain the change history, record the decisions made, keep an up-to-date map of all repository files explaining their purpose, explain the directives to be followed, and document how new decisions translate into new or updated directives and files. This documentation file can grow as much as convenience requires.
+In this file, the agents must maintain the change history, record the decisions made, keep an up-to-date map of all repository files explaining their purpose, explain the directives to be followed, and document how new decisions translate into new or updated directives and files. This documentation file can grow as much as convenience requires. At the same time, information about old decisions, functionalities, or actions that are no longer applicable and whose interest has become only historic may be erased.
+
 
 # LibreMerge for FreeBSD and OpenBSD — Project Purpose and Working Rules
 
@@ -17,7 +18,7 @@ Use the following repository description verbatim.
 
 Keep the application name **LibreMerge**. The goal is to make the existing Qt 6 file and folder comparison and merge application build and run natively on FreeBSD and OpenBSD. Its immediate upstream is `iagodpassos/libremerge`, which uses WinMerge’s comparison engine. Keep BSD changes focused so the interface and comparison behavior stay familiar and future releases are easy to merge. [Upstream LibreMerge](https://github.com/iagodpassos/libremerge)
 
-Since November 26, 2026, the same fork also targets OpenBSD. Develop both platforms on `development`. Preserve existing FreeBSD source, binary, and upgrade coverage when extending OpenBSD support. The initial OpenBSD target is 8.0 amd64, with both installation from source and a binary produced by OpenBSD’s ports framework.
+Since November 26, 2026, the same fork also targets OpenBSD. Keep both platforms together on the working branch. Preserve existing FreeBSD source, binary, and upgrade coverage when extending OpenBSD support. The initial OpenBSD target is 8.0 amd64, with both installation from source and a binary produced by OpenBSD’s ports framework.
 
 Created and directed by **Alfredo Llaquet-Alsina**. Implemented by **ChatGPT**.
 
@@ -51,15 +52,23 @@ The commented original must match the upstream revision currently used by this f
 
 ## Following LibreMerge releases
 
-All changes start on the long-lived `development` branch. Bring it up to date with `main` when needed, test the changes there, and keep the branch after merging. Tailor checks to the change. When Alfredo authorizes implementation through release in one run, ChatGPT runs the native BSD checks on `development`, publishes the tested commit and its verified assets as an immutable release, then updates the download links on `development`. Finally, fast-forward `main` to that branch. Use `[skip ci]` for a final documentation-only commit when the tested code and packages are identical. Follow the stage boundaries Alfredo sets for other requests.
+Keep changes on the long-lived working branch until the implementation is verified. For a release, build the packages on GitHub, verify them, publish the tested commit and its assets as an immutable release, then update the public download links on the working branch. Only when Alfredo authorizes promotion, confirm that `main` is an ancestor of the working branch and fast-forward `main` without forcing the change. Verify both branch tips, the tag and any intervening documentation changes. Keep the working branch.
 
 1. Use `origin` for this fork and `upstream` for `iagodpassos/libremerge`. For each new stable LibreMerge release, fetch its tag and merge it into the fork. Resolve conflicts here and review which BSD patches are still needed.
 2. Before publishing, build and test the merged version in native FreeBSD and OpenBSD virtual machines. Run the CTest suite and application self-tests. Verify that the Qt application launches, compares files and folders, and saves a merge result and its backup. Fix regressions in this fork.
 3. Identify the upstream revision and tested commit in each downstream release. Record the FreeBSD and OpenBSD versions, architectures, installation and upgrade results, and any gaps. Publish the complete corresponding source archives alongside the packages.
 
-Before starting GitHub Actions, push the changes and record the candidate, unfinished work, unresolved problems, pending tests and next steps in this guide. For workflows triggered by a push, include the checkpoint in that push. Save the run numbers here as soon as GitHub assigns them. Mark the documentation commit with `[skip ci]` so that recording the numbers does not start a second build.
+Before starting an unattended job, commit and push the changes with a short note here identifying the candidate, completed work, unresolved problems, tests still needed, and next steps. Add the run links as soon as GitHub assigns them. Check the jobs periodically. Resolve an uncertain branch update by reading the remote branch before retrying.
 
-The two BSD workflows test changes pushed to branches. They skip pushes that only change the four repository and installation guides, and skip tags because the release uses the binaries already verified on `development`. Changes to source, packaging, license notices or tests still trigger validation. Manual and pull request runs remain available.
+Start **FreeBSD** and **OpenBSD** manually under **Actions** on the same working branch commit for a release. These workflows produce the packages and their corresponding sources. GitHub must report success for both before publication. Keep the inherited **CI** workflow disabled. No workflow should start on a push, tag or pull request. Never run release jobs just to change a guide.
+
+For changes outside a release that affect code, dependencies, tests, installation or packaging, use the FreeBSD and OpenBSD QEMU desktops from Alfredo’s agenttools catalog. Use a disposable disk for each system. Transfer a Git archive of the candidate and the verified dependencies, install the prerequisites listed in the README and run its source build commands in the guest. From the checkout, run `ctest --test-dir build --output-on-failure --no-tests=error` and `sh packaging/run_selftests.sh /usr/local/bin/libremerge` as the desktop account. Repeat in UTC and Europe/Madrid. Compare two short text files, save a merge, and check its backup. For a package change, repeat the installation and upgrade in separate clean guests. Record the guest version, commit, test results and any missing dependencies. Reserve GitHub machines for releases and for Windows or macOS work.
+
+### Engineering priorities
+
+Use one AI fellow unless Alfredo directs otherwise. Keep the code easy for the next fellow to navigate. Prioritize speed, reliability, and robustness. Prefer a better solution to preserving an old design. Trace changes through the application, tests, packages, and documentation. Test existing behavior as well as additions. Keep related behavior consistent, favor small cohesive components, and avoid duplicated work.
+
+Collect decisions before starting a long operation. Show progress and the effect of each action. Let people pause, resume, or cancel where applicable. Report recoverable errors as they occur, continue safe work, and summarize problems afterward. Preserve critical data and recover as much useful work as possible. Cache expensive results when safe. Write in plain American English, including messages, comments and commit descriptions. Explain who does what and why. Review installation instructions from the reader’s perspective before publication.
 
 ### Desktop menus on both BSD systems
 
@@ -67,7 +76,7 @@ Use the per-user desktop menus in `app/ShellIntegration.cpp` and `app/ShellMenus
 
 ### Native FreeBSD validation
 
-Keep the `FreeBSD` workflow (`.github/workflows/freebsd.yml`) enabled for this fork’s automated tests. Keep the inherited `CI` workflow (`.github/workflows/ci.yml`), which tests macOS and Linux, disabled in the fork’s GitHub Actions settings. Keep `ci.yml` synchronized with upstream and recheck the setting if an upstream update renames or replaces that workflow.
+Use `.github/workflows/freebsd.yml` for a FreeBSD release. After each upstream merge verify that `.github/workflows/ci.yml` still requires a manual start and remains disabled in GitHub’s settings.
 
 The initial FreeBSD changes date from November 23, 2026. The fork starts at upstream commit `7ae6fb9e3e306729675745f4fc7add809c57fda7`, 15 commits after `v1.5.0`. Its initial validation target was FreeBSD 15.1-RELEASE on amd64. The fork’s FreeBSD workflow builds with base Clang and `/usr/bin/make` as a regular user, installs into `/usr/local` as root, and exercises the installed program as the regular user.
 
@@ -91,7 +100,7 @@ Install the resulting `.tgz` in a separate VM created from official OpenBSD medi
 
 Maintain the BSD notice at the top of `README.md`. Place the programming credit from “Purpose and name” immediately after the main title. Follow it with the introduction to LibreMerge and its independently maintained FreeBSD and OpenBSD ports. Keep installation and usage instructions above technical details and the upstream project link in the explanation of the divider. Keep downstream README edits in the notice. Preserve the visible space before the first horizontal rule (`---`) and the blank line after it.
 
-Write the notice for people installing, updating, and using LibreMerge. Link directly to the published packages and checksums under `AlfredoLlaquet/libremerge-bsd`. Use the default branch for a new clone and the current tracking branch for source updates (`git pull --ff-only`). Give development downloads and workflow links in project reports. Keep historical test results in their release notes.
+Write the notice for people installing, updating, and using LibreMerge. Link directly to the published packages and checksums under `AlfredoLlaquet/libremerge-bsd`. Use the default branch for a new clone and the current tracking branch for source updates (`git pull --ff-only`). Keep links to temporary test downloads in project reports. Keep historical test results in their release notes.
 
 In **Install from a FreeBSD package**, give the download link and matching install command for each supported FreeBSD major version and architecture. Follow it with **Verify the FreeBSD package**. Keep its direct `SHA256SUMS` link on the same release tag as the package links. In **Update from the FreeBSD package**, direct readers to both the download table above and the fork’s releases page.
 
@@ -103,7 +112,7 @@ Place **Compatibility** last, after the optional tests and before Alfredo’s au
 
 Use the repository directive’s verbatim `## About the Author` section immediately before `## Nerd Section`. End the Nerd Section with the explanation of the upstream README and divider.
 
-When integrating an upstream tag or commit, copy the complete `README.md` from that exact revision below the divider. Verify that the text after the divider and its blank line matches the upstream file byte for byte.
+Keep the linked Contents immediately after the introduction. Link to the original README once, at the divider. When integrating an upstream tag or commit, copy the complete `README.md` from that exact revision below the divider. Verify that the text after the divider and its blank line matches the upstream file byte for byte.
 
 ## Licensing and BSD packages
 
@@ -139,14 +148,20 @@ Update this file whenever a new project decision is made, an existing decision c
 | Nov 26, 2026 | Added an OpenBSD 8.0 amd64 source build, an offline ports build, and installation tests on a clean system. Follow-up work covered privilege-separated ports builds, test catalogs, the release ABI, and bounds on moved-line detection. | [4d435d8](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/4d435d827337dc016105eca18d3ab9cd4812e903), [221eefc](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/221eefc9674d38c641d59d13b08476492bc81a31), [3ed8b9a](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/3ed8b9adaffd82a5145c8963ef5223cd179d6f2a), [806cc6e](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/806cc6e36b8756d977fb07392c6d8fc48742b35b) |
 | Nov 26, 2026 | Adopted `LM4BSD` markers for both operating systems, updated project links for the renamed fork, and prepared `v1.5.0-bsd.4` with source and binary upgrade coverage. | [ef83620](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/ef836207f18f0f7bf55ff91bf83fc2ef70702db0), [83dcd04](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/83dcd0496d1f7ff36ec241781e31f94bccc44830), [4b78496](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/4b7849643e2272b834d6e91137c14a5baafb5b2d) |
 | Nov 27, 2026 | Merged upstream LibreMerge 1.6.0 (`ba46080`). Tag `v1.6.0-bsd.1` uses FreeBSD package version `1.6.0_1` and OpenBSD package name `libremerge-1.6.0`. Both upgrade tests start from `v1.5.0-bsd.4`. | [ba46080](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/ba460801d54bc492b6230aa7eb060d11859bea60), [7124c3c](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/7124c3c8db3e92c230e99dcfd59ceb062c0d4c51) |
-| Nov 30, 2026 | `development` and `main` began at the same commit. On `development`, the GitHub Repository Documentation directive moved the working rules into `BETTER_AGENTS.md`, added the history, decision record, and file map, and made `AGENTS.md` the one-line pointer. | Starting commit [7124c3c](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/7124c3c8db3e92c230e99dcfd59ceb062c0d4c51). The two root guides record this change. |
-| Dec 4, 2026 | Updated the guide’s opening paragraph to match the current repository directive. Documentation-only promotion to `main` requested without running workflows or publishing a release; use `[skip ci]` for the promotion commit. | Documentation-only changes on `development`, including [1ae654f](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/1ae654f1e565ce48aeafb64af5ba38419e67f07b). |
+| Nov 30, 2026 | Both branches began at the same commit. The GitHub Repository Documentation directive moved the working rules into `BETTER_AGENTS.md`, added the history, decision record, and file map, and made `AGENTS.md` the one-line pointer. | Starting commit [7124c3c](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/7124c3c8db3e92c230e99dcfd59ceb062c0d4c51). The two root guides record this change. |
+| Dec 4, 2026 | Updated the guide’s opening paragraph to match the current repository directive. Documentation-only promotion to `main` requested without running workflows or publishing a release; use `[skip ci]` for the promotion commit. | Documentation changes including [1ae654f](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/1ae654f1e565ce48aeafb64af5ba38419e67f07b). |
 | Dec 4, 2026 | Merged the 13 upstream commits through 1.7.0. Set the first BSD package versions to FreeBSD `1.7.0_1` and OpenBSD `1.7.0`. Pin upgrades to the published 1.6.0 binaries and the previous OpenBSD source commit. The new backup and settings round-trip self-tests run on both BSDs. Upstream already limits its distribution-specific PDF loader to Linux. | [Upstream 1.7.0](https://github.com/iagodpassos/libremerge/commit/f17bda7b680d61f1b114adb854b03957e4471cab), [previous BSD release](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/tag/v1.6.0-bsd.1). |
-| Dec 5, 2026 | Published immutable `v1.7.0-bsd.1` from tested development commit `4ff596d`. Source, package installation, and upgrade checks passed on the two BSD systems. Verified all seven release assets, then updated the download instructions for promotion to `main`. | [Release](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/tag/v1.7.0-bsd.1), [tested commit](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/4ff596db19d57d9c64e4fb7b4152e19a834760f2), [FreeBSD validation](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/47435163500), [OpenBSD validation](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/47435163399). |
+| Dec 5, 2026 | Published immutable `v1.7.0-bsd.1` from tested commit `4ff596d`. Source, package installation, and upgrade checks passed on the two BSD systems. Verified all seven release assets, then updated the download instructions for promotion to `main`. | [Release](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/tag/v1.7.0-bsd.1), [tested commit](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/4ff596db19d57d9c64e4fb7b4152e19a834760f2), [FreeBSD validation](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/47435163500), [OpenBSD validation](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/47435163399). |
 | Dec 11, 2026 | Merged 11 upstream commits through 1.8.0, including the tar hard-link fix and the fix for ampersands in tab titles. Enabled per-user menus and launcher actions on both BSDs, replaced the old Dolphin installation checks and set the upgrade tests to use the published 1.7.0 packages. | [Upstream 1.8.0](https://github.com/iagodpassos/libremerge/commit/430ba4b17a1a8e96992572f12a82509ac5b0a8b0), [previous BSD release](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/tag/v1.7.0-bsd.1). |
 | Dec 12, 2026 | Moved the FreeBSD test installation ahead of the privileged installation so the build account can write CMake’s manifest. Restricted both workflows to branch pushes that include changes beyond the four guides, avoiding duplicate builds on release tags. | [FreeBSD build script](packaging/freebsd/build-packages.sh), [FreeBSD workflow](.github/workflows/freebsd.yml), [OpenBSD workflow](.github/workflows/openbsd.yml). |
 | Dec 12, 2026 | The first [FreeBSD run](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/48893420518) found the installation manifest problem. The [first OpenBSD run](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/48893420302) was canceled once both replacements were running. Both corrected workflows passed. Each native source build passed 428 CTest checks and 112 application tests in both UTC and Europe/Madrid. Fresh installations and upgrades from the 1.7.0 packages passed on FreeBSD 14.4, 14.5, and 15.1 and OpenBSD 8.0 (amd64). The tests checked the generated menus without operating the file managers directly. | [Tested commit](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/da2640694baa5ef3904be24b5597196fa3466be5), [FreeBSD run 48894821270](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/48894821270), [OpenBSD run 48894821269](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/48894821269). |
 | Dec 12, 2026 | Published immutable `v1.8.0-bsd.1` from `da26406`. Verified the three packages, the two source archives and both checksum files before and after publication. Updated the installation guides for the fast-forward to `main`. | [Release](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/tag/v1.8.0-bsd.1), [BSD installation guide](README.md), [OpenBSD port guide](packaging/openbsd/README.md). |
+| Dec 20, 2026 | Merged 21 upstream commits through 1.9.0. Kept desktop menus on both BSDs alongside the new sandbox test. Extended the portable shell tests to include Simplified Chinese and the English fallback. Added checks for file and folder reports written by the installed command. | [Upstream 1.9.0](https://github.com/iagodpassos/libremerge/commit/a5b24b1f92360e9635d488c91b54c0ea1d7e97bf), [application tests](packaging/run_selftests.sh), [installed program](packaging/freebsd/check-installed.sh). |
+| Dec 20, 2026 | Set the first 1.9.0 packages to `1.9.0_1` on FreeBSD and `1.9.0` on OpenBSD. Upgrades start at 1.8.0, which no longer installed the old Dolphin action. Test removal of the stock 1.7.0 action and preservation of local edits separately. Start release builds manually. Run the OpenBSD source installation and port build in independent machines. Both must pass along with the clean installation. | [Previous release](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/tag/v1.8.0-bsd.1), [FreeBSD](.github/workflows/freebsd.yml), [OpenBSD](.github/workflows/openbsd.yml). |
+
+## Release in progress
+
+The merge of `0dffb18` and `a5b24b1` is the candidate for `v1.9.0-bsd.1`. The language environment check passed with the caller’s language unset and with a preset value. The shell runner schedules 122 invocations. Native builds, tests, package installations and upgrades are pending. Start both release workflows on the merge commit and record their links here. Investigate any failures before publishing. Check the seven files against the tested commit, confirm immutability, publish and verify the downloads, update both installation guides and fast-forward `main`. Until publication the guides link to 1.8.0.
 
 ## How decisions change the repository
 
@@ -155,7 +170,7 @@ When a decision changes, record what changed and why in the history and revise t
 | Decision | Where the decision takes effect |
 | --- | --- |
 | Keep repository instructions in one maintained guide. | `AGENTS.md` contains exactly “Read, follow, and update BETTER_AGENTS.md. This applies to any modification to the repository.” The mandated opening paragraph is the first content of `BETTER_AGENTS.md`. History, directives, and the file map belong here. |
-| Keep development and support in the fork. | Use the long-lived `development` branch and direct project links in `app/ProjectLinks.cpp` and the downstream notice in `README.md` to the fork. The working rules above govern contact with upstream and the scope of each request. |
+| Keep development and support in the fork. | Use the long-lived working branch and direct project links in `app/ProjectLinks.cpp` and the downstream notice in `README.md` to the fork. The working rules above govern contact with upstream and the scope of each request. |
 | Keep BSD adaptations traceable to their upstream originals. | Use the marker formats above in affected sources and build scripts. Examples include `engine/ports/environment_posix.cpp` for executable discovery, `engine/Src/FilterEngine/FilterExpressionNodes.cpp` for local dates, `app/FileOps.cpp` for recoverable folder operations, and `engine/Src/MovedBlocks.cpp` for moved-line bounds. Record relevant provenance in `docs/VENDORED.md`. |
 | Verify native behavior and packages separately. | `.github/workflows/freebsd.yml` drives native builds and clean package tests through `packaging/freebsd/`. `.github/workflows/openbsd.yml` uses `packaging/openbsd/ci/` and the clean VM installer. `packaging/run_selftests.sh` and `tests/selftest-languages.sh` cover the catalogs passed to the application checks. |
 | Keep OpenBSD builds reproducible against the release ABI. | `packaging/openbsd/distfiles.list` pins dependencies, `OpenBSDDependencies.cmake` in that directory consumes them, and its `make-source.sh` bundles the build inputs. Review the Poco patch, notices, port recipe, packing list, and corresponding archive together when those inputs change. |
@@ -164,7 +179,7 @@ When a decision changes, record what changed and why in the history and revise t
 
 ## Repository file map
 
-The map accounts for 1,271 tracked paths, including four symbolic links. Each file has its own link. Related headers and implementations appear together with their component’s purpose.
+The map accounts for 1,368 tracked paths, including four symbolic links. Each file has its own link. Related headers and implementations appear together with their component’s purpose.
 
 [Repository and GitHub](#repository-and-github) · [Documentation and presets](#documentation-and-presets) · [BSD builds and packages](#bsd-builds-and-packages) · [Other packaging and desktop integration](#other-packaging-and-desktop-integration) · [Qt application](#qt-application) · [Translations and folder comparison icons](#translations-and-folder-comparison-icons) · [Comparison engine](#comparison-engine) · [Engine utilities and comparison backends](#engine-utilities-and-comparison-backends) · [POSIX compatibility](#posix-compatibility) · [GNU diff and xdiff](#gnu-diff-and-xdiff) · [Crystal Edit](#crystal-edit) · [Tree-sitter and WinIMerge](#tree-sitter-and-winimerge) · [Test programs and harness](#test-programs-and-harness) · [Project and encoding fixtures](#project-and-encoding-fixtures) · [Directory comparison fixtures](#directory-comparison-fixtures)
 
@@ -183,6 +198,7 @@ The map accounts for 1,271 tracked paths, including four symbolic links. Each fi
 | [CONTRIBUTORS.md](CONTRIBUTORS.md) | Credits LibreMerge, WinMerge, and Crystal Edit contributors, translators, and bundled projects. The application also displays these acknowledgments. |
 | [Data](Data) | Symbolic link to tests/Data. Recreates a relative fixture path expected by upstream tests. |
 | [LICENSE](LICENSE) | Contains the GNU GPL v3 license text. The project’s licensing rule appears above. |
+| [PRIVACY.md](PRIVACY.md) | Explains how the upstream application handles data. |
 | [README.md](README.md) | Gives BSD installation, verification, update, and compatibility instructions, followed by the upstream README. |
 
 ### Documentation and presets
@@ -196,6 +212,14 @@ The map accounts for 1,271 tracked paths, including four symbolic links. Each fi
 | [ColorSchemes/Solarized Light.ini](ColorSchemes/Solarized%20Light.ini) | Defines the Solarized Light color scheme available in Options > Colors. |
 | [ColorSchemes/Twilight.ini](ColorSchemes/Twilight.ini) | Defines the Twilight color scheme available in Options > Colors. |
 | [ColorSchemes/VS Dark.ini](ColorSchemes/VS%20Dark.ini) | Defines the VS Dark color scheme available in Options > Colors. |
+| [features.md](docs/features.md) | Describes the comparison, merging, reporting and editing features. |
+| [readme-dark.png](docs/images/readme-dark.png) | Shows a comparison with the dark theme. |
+| [readme-folder.png](docs/images/readme-folder.png) | Shows a folder comparison. |
+| [readme-hero.png](docs/images/readme-hero.png) | Shows overlapping file and folder comparisons. |
+| [readme-image.png](docs/images/readme-image.png) | Shows an image comparison. |
+| [readme-merge.png](docs/images/readme-merge.png) | Shows a merge. |
+| [readme-table.png](docs/images/readme-table.png) | Shows a table comparison. |
+| [social-preview.png](docs/images/social-preview.png) | Provides the picture for links to the upstream repository. |
 | [docs/screenshots/file-compare-dark.png](docs/screenshots/file-compare-dark.png) | Shows a file comparison with the dark theme. |
 | [docs/screenshots/file-compare-light.png](docs/screenshots/file-compare-light.png) | Shows a file comparison with the light theme. |
 | [docs/screenshots/folder-compare-light.png](docs/screenshots/folder-compare-light.png) | Shows folder comparison results with the light theme. |
@@ -224,11 +248,11 @@ The FreeBSD scripts create a native package for each major ABI. The OpenBSD port
 | Files in `packaging/` | Purpose |
 | --- | --- |
 | [freebsd/build-packages.sh](packaging/freebsd/build-packages.sh) | Builds the checkout on the target ABI, tests the installed application, and prepares the package and source downloads. |
-| [freebsd/check-installed.sh](packaging/freebsd/check-installed.sh) | Checks first-launch menus, launcher actions, file and folder comparisons, saved merges and backups as a regular account in two time zones. |
+| [freebsd/check-installed.sh](packaging/freebsd/check-installed.sh) | Checks first-launch menus, launcher actions, comparisons, reports, saved merges and backups as a regular account in two time zones. |
 | [freebsd/check-package.sh](packaging/freebsd/check-package.sh) | Verifies a fresh binary install and an upgrade from the previous package, including saved preferences. |
 | [freebsd/package.py](packaging/freebsd/package.py) | Stages the CMake installation, assembles its manifest, and creates the native FreeBSD package. |
 | [freebsd/release.conf](packaging/freebsd/release.conf) | Sets the candidate package version and the previous tag and version used by upgrade tests. |
-| [openbsd/ci/build.sh](packaging/openbsd/ci/build.sh) | Builds and tests the source checkout and update, then produces a native package from the matching archive. |
+| [openbsd/ci/build.sh](packaging/openbsd/ci/build.sh) | Runs either the source installation and upgrade checks or the offline port build in an OpenBSD guest. |
 | [openbsd/ci/check-package.sh](packaging/openbsd/ci/check-package.sh) | Tests a clean binary install and an upgrade from the pinned previous package. |
 | [openbsd/ci/previous.conf](packaging/openbsd/ci/previous.conf) | Pins the previous release tag, source commit, package name, and package checksum for upgrade tests. |
 | [openbsd/clean-vm/run.sh](packaging/openbsd/clean-vm/run.sh) | Installs OpenBSD from official media onto a blank virtual disk and drives the binary-package checks. |
@@ -272,8 +296,41 @@ These files support the upstream project’s macOS and Linux distributions and d
 | [linux/io.github.iagodpassos.libremerge.appdata.xml](packaging/linux/io.github.iagodpassos.libremerge.appdata.xml) | Provides AppStream metadata for software centers, including the fork’s support link. |
 | [linux/libremerge.desktop](packaging/linux/libremerge.desktop) | Defines the desktop applications-menu entry for LibreMerge. |
 | [make_appimage.sh](packaging/make_appimage.sh) | Assembles the standalone Linux AppImage and its runtime dependencies. |
+| [mac_bundle.sh](packaging/mac_bundle.sh) | Assembles the macOS application bundle. |
+| [make_mas.sh](packaging/make_mas.sh) | Builds the Mac App Store package. |
+| [LibreMerge.entitlements](packaging/appstore/LibreMerge.entitlements) | Declares the permissions for LibreMerge. |
+| [LibreMergeFinder.entitlements](packaging/appstore/LibreMergeFinder.entitlements) | Declares the permissions for its Finder extension. |
+| [make_screenshots.sh](packaging/appstore/make_screenshots.sh) | Creates the upstream screenshots from example comparisons. |
 | [make_dmg.sh](packaging/make_dmg.sh) | Builds the macOS disk image and supports Developer ID signing and Apple notarization. |
 | [run_selftests.sh](packaging/run_selftests.sh) | Runs the application’s self-test switches, including catalog-specific localization checks. |
+
+### Mac App Store listing and examples
+
+The upstream screenshot script uses these sample files. Each pair of example folders represents two versions of the same website.
+
+| Files under `packaging/appstore/` | Purpose |
+| --- | --- |
+| [copyright.txt](packaging/appstore/metadata/copyright.txt), [primary_category.txt](packaging/appstore/metadata/primary_category.txt), [review_notes.txt](packaging/appstore/metadata/review_notes.txt), [secondary_category.txt](packaging/appstore/metadata/secondary_category.txt) | Defines copyright, categories and review notes. |
+| [description.txt](packaging/appstore/metadata/en-US/description.txt), [keywords.txt](packaging/appstore/metadata/en-US/keywords.txt), [marketing_url.txt](packaging/appstore/metadata/en-US/marketing_url.txt), [name.txt](packaging/appstore/metadata/en-US/name.txt), [privacy_url.txt](packaging/appstore/metadata/en-US/privacy_url.txt), [promotional_text.txt](packaging/appstore/metadata/en-US/promotional_text.txt), [subtitle.txt](packaging/appstore/metadata/en-US/subtitle.txt), [support_url.txt](packaging/appstore/metadata/en-US/support_url.txt) | Supplies the American English store listing and links. |
+| [description.txt](packaging/appstore/metadata/pt-BR/description.txt), [keywords.txt](packaging/appstore/metadata/pt-BR/keywords.txt), [marketing_url.txt](packaging/appstore/metadata/pt-BR/marketing_url.txt), [name.txt](packaging/appstore/metadata/pt-BR/name.txt), [privacy_url.txt](packaging/appstore/metadata/pt-BR/privacy_url.txt), [promotional_text.txt](packaging/appstore/metadata/pt-BR/promotional_text.txt), [subtitle.txt](packaging/appstore/metadata/pt-BR/subtitle.txt), [support_url.txt](packaging/appstore/metadata/pt-BR/support_url.txt) | Supplies the Brazilian Portuguese store listing and links. |
+| [shapes_v1.cpp](packaging/appstore/samples/cpp/shapes_v1.cpp), [shapes_v2.cpp](packaging/appstore/samples/cpp/shapes_v2.cpp) | Supplies C++ code for the file comparison. |
+| [sales_q3.csv](packaging/appstore/samples/csv/sales_q3.csv), [sales_q3_revised.csv](packaging/appstore/samples/csv/sales_q3_revised.csv) | Supplies sales data for the table comparison. |
+| [LICENSE](packaging/appstore/samples/folders/web-app-1.4/LICENSE), [README.md](packaging/appstore/samples/folders/web-app-1.4/README.md), [config.json](packaging/appstore/samples/folders/web-app-1.4/config.json) | Supplies version 1.4 of the example website for the folder comparison. |
+| [logo.svg](packaging/appstore/samples/folders/web-app-1.4/assets/logo.svg) | Supplies version 1.4 of the example website for the folder comparison. |
+| [setup.md](packaging/appstore/samples/folders/web-app-1.4/docs/setup.md) | Supplies version 1.4 of the example website for the folder comparison. |
+| [app.ts](packaging/appstore/samples/folders/web-app-1.4/src/app.ts), [router.ts](packaging/appstore/samples/folders/web-app-1.4/src/router.ts) | Supplies version 1.4 of the example website for the folder comparison. |
+| [Footer.tsx](packaging/appstore/samples/folders/web-app-1.4/src/components/Footer.tsx), [Header.tsx](packaging/appstore/samples/folders/web-app-1.4/src/components/Header.tsx) | Supplies version 1.4 of the example website for the folder comparison. |
+| [dates.ts](packaging/appstore/samples/folders/web-app-1.4/src/utils/dates.ts), [format.ts](packaging/appstore/samples/folders/web-app-1.4/src/utils/format.ts) | Supplies version 1.4 of the example website for the folder comparison. |
+| [app.test.ts](packaging/appstore/samples/folders/web-app-1.4/tests/app.test.ts) | Supplies version 1.4 of the example website for the folder comparison. |
+| [LICENSE](packaging/appstore/samples/folders/web-app-1.5/LICENSE), [README.md](packaging/appstore/samples/folders/web-app-1.5/README.md), [config.json](packaging/appstore/samples/folders/web-app-1.5/config.json) | Supplies version 1.5 of the example website for the folder comparison. |
+| [logo.svg](packaging/appstore/samples/folders/web-app-1.5/assets/logo.svg) | Supplies version 1.5 of the example website for the folder comparison. |
+| [app.ts](packaging/appstore/samples/folders/web-app-1.5/src/app.ts), [router.ts](packaging/appstore/samples/folders/web-app-1.5/src/router.ts) | Supplies version 1.5 of the example website for the folder comparison. |
+| [Dashboard.tsx](packaging/appstore/samples/folders/web-app-1.5/src/components/Dashboard.tsx), [Header.tsx](packaging/appstore/samples/folders/web-app-1.5/src/components/Header.tsx), [Sidebar.tsx](packaging/appstore/samples/folders/web-app-1.5/src/components/Sidebar.tsx) | Supplies version 1.5 of the example website for the folder comparison. |
+| [dates.ts](packaging/appstore/samples/folders/web-app-1.5/src/utils/dates.ts), [format.ts](packaging/appstore/samples/folders/web-app-1.5/src/utils/format.ts) | Supplies version 1.5 of the example website for the folder comparison. |
+| [app.test.ts](packaging/appstore/samples/folders/web-app-1.5/tests/app.test.ts), [format.test.ts](packaging/appstore/samples/folders/web-app-1.5/tests/format.test.ts) | Supplies version 1.5 of the example website for the folder comparison. |
+| [chart_v1.svg](packaging/appstore/samples/img/chart_v1.svg), [chart_v2.svg](packaging/appstore/samples/img/chart_v2.svg) | Supplies charts for the image comparison. |
+| [base.yaml](packaging/appstore/samples/merge/base.yaml), [mine.yaml](packaging/appstore/samples/merge/mine.yaml), [theirs.yaml](packaging/appstore/samples/merge/theirs.yaml) | Supplies three versions of a configuration for merging. |
+| [inventory_v1.py](packaging/appstore/samples/py/inventory_v1.py), [inventory_v2.py](packaging/appstore/samples/py/inventory_v2.py) | Supplies Python code for the file comparison. |
 
 ### Qt application
 
@@ -340,6 +397,7 @@ The Qt front end owns windows and panes, delegates comparisons to the engine, an
 | [Settings.h](app/Settings.h), [Settings.cpp](app/Settings.cpp) | Stores and retrieves application preferences and histories with Qt settings. |
 | [ShellIntegration.h](app/ShellIntegration.h), [ShellIntegration.cpp](app/ShellIntegration.cpp) | Registers file-manager menus, remembers comparison selections and applies launcher tasks. The Linux and BSD builds share the desktop menu code. |
 | [ShellMenus.h](app/ShellMenus.h), [ShellMenus.cpp](app/ShellMenus.cpp) | Writes and removes per-user menus for Dolphin, Nemo and Nautilus and adds the selected actions to the application launcher. |
+| [StoreTips.swift](app/StoreTips.swift) | Connects the store edition to Apple’s purchase service. |
 | [StarPrompt.h](app/StarPrompt.h), [StarPrompt.cpp](app/StarPrompt.cpp) | Manages the optional prompt to star the project. |
 | [SubeditList.h](app/SubeditList.h), [SubeditList.cpp](app/SubeditList.cpp) | Implements an editable list with per-cell text and wildcard editors. |
 | [SyntaxHighlighter.h](app/SyntaxHighlighter.h), [SyntaxHighlighter.cpp](app/SyntaxHighlighter.cpp) | Applies syntax coloring to the text in a comparison pane. |
@@ -348,6 +406,18 @@ The Qt front end owns windows and panes, delegates comparisons to the engine, an
 | [TableFiles.h](app/TableFiles.h), [TableFiles.cpp](app/TableFiles.cpp) | Selects table file patterns and resolves separator, quote, and related parsing options. |
 | [TextMarkerDialog.h](app/TextMarkerDialog.h), [TextMarkerDialog.cpp](app/TextMarkerDialog.cpp) | Edits the named text markers used to highlight matches. |
 | [Theme.h](app/Theme.h), [Theme.cpp](app/Theme.cpp) | Applies the application’s color theme and responds to system appearance changes. |
+| [FileReport.h](app/FileReport.h), [FileReport.cpp](app/FileReport.cpp) | Writes HTML comparisons of text, tables and pictures. |
+| [FileReportDialog.h](app/FileReportDialog.h), [FileReportDialog.cpp](app/FileReportDialog.cpp) | Lets readers choose which open comparisons to include in a report. |
+| [FolderReport.h](app/FolderReport.h), [FolderReport.cpp](app/FolderReport.cpp) | Formats the visible folder results as comma-separated text, tab-separated text, HTML or XML. |
+| [FolderReportDialog.h](app/FolderReportDialog.h), [FolderReportDialog.cpp](app/FolderReportDialog.cpp) | Collects the folder report format and destination. |
+| [PatchDialog.h](app/PatchDialog.h), [PatchDialog.cpp](app/PatchDialog.cpp) | Lets readers select file pairs, patch style, context, and output. |
+| [PatchTool.h](app/PatchTool.h), [PatchTool.cpp](app/PatchTool.cpp) | Collects comparison pairs and asks the engine to generate the patch. |
+| [SandboxAccess.h](app/SandboxAccess.h), [SandboxAccess.cpp](app/SandboxAccess.cpp) | Manages file access for the sandboxed Mac App Store edition. |
+| [Screenshots.h](app/Screenshots.h), [Screenshots.cpp](app/Screenshots.cpp) | Frames the screenshots used in upstream documentation and store listings. |
+| [TipJar.h](app/TipJar.h), [TipJar.cpp](app/TipJar.cpp) | Coordinates optional purchases in the Mac App Store edition. |
+| [TipJarDialog.h](app/TipJarDialog.h), [TipJarDialog.cpp](app/TipJarDialog.cpp) | Displays the available tips and purchase status in the store edition. |
+| [Translations.h](app/Translations.h), [Translations.cpp](app/Translations.cpp) | Chooses the first supported interface language, including English. |
+| [WindowListWidget.h](app/WindowListWidget.h), [WindowListWidget.cpp](app/WindowListWidget.cpp) | Lists the comparisons available for a patch or report. |
 | [WildcardDropList.h](app/WildcardDropList.h), [WildcardDropList.cpp](app/WildcardDropList.cpp) | Edits wildcard patterns using a grid of selectable patterns. |
 
 ### Translations and folder comparison icons
@@ -358,6 +428,7 @@ The Qt front end owns windows and panes, delegates comparisons to the engine, an
 | Catalan | [libremerge_ca.ts](app/i18n/libremerge_ca.ts) | [libremerge_ca.qm](app/i18n/libremerge_ca.qm) |
 | French | [libremerge_fr.ts](app/i18n/libremerge_fr.ts) | [libremerge_fr.qm](app/i18n/libremerge_fr.qm) |
 | German | [libremerge_de.ts](app/i18n/libremerge_de.ts) | [libremerge_de.qm](app/i18n/libremerge_de.qm) |
+| Simplified Chinese | [libremerge_zh_CN.ts](app/i18n/libremerge_zh_CN.ts) | [libremerge_zh_CN.qm](app/i18n/libremerge_zh_CN.qm) |
 | Spanish | [libremerge_es.ts](app/i18n/libremerge_es.ts) | [libremerge_es.qm](app/i18n/libremerge_es.qm) |
 
 The folder comparison icons come from WinMerge. Their provenance and size conversion are recorded in [app/diffimages/README.md](app/diffimages/README.md). A dash marks a size absent from the tracked set.

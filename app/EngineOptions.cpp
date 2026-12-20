@@ -398,6 +398,22 @@ void installEngineOptions()
 	options.InitOption(OPT_BACKUP_ADD_BAK, true);
 	options.InitOption(OPT_BACKUP_ADD_TIME, false);
 
+	// Tools > Generate Patch's dialog (OptionsInit). The style is
+	// diffutils' number, HTML's 8: upstream's range of 0 to 3 put HTML back
+	// to Normal at every start, which the dialog's own check keeps from
+	// meaning to
+	options.InitOption(OPT_PATCHCREATOR_PATCH_STYLE, 0);
+	options.InitOption(OPT_PATCHCREATOR_CONTEXT_LINES, 0);
+	options.InitOption(OPT_PATCHCREATOR_OPEN_TO_EDITOR, false);
+	options.InitOption(OPT_PATCHCREATOR_INCLUDE_CMD_LINE, false);
+	options.InitOption(OPT_PATCHCREATOR_COPY_TO_CLIPBOARD, false);
+	options.InitOption(OPT_PATCHCREATOR_APPEND_FILE, false);
+	// Tools > Generate Report's (the folder and the file comparison's)
+	options.InitOption(OPT_REPORTFILES_REPORTTYPE, 0, 0, 3);
+	options.InitOption(OPT_REPORTFILES_COPYTOCLIPBOARD, false);
+	options.InitOption(OPT_REPORTFILES_OPENREPORTFILE, false);
+	options.InitOption(OPT_REPORTFILES_INCLUDEFILECMPREPORT, false);
+	options.InitOption(OPT_REPORTFILES_INCLUDEALLIMAGEPAGES, true);
 	// WinMerge's Editor page: the highlighting, and the parsers it takes
 	options.InitOption(OPT_SYNTAX_HIGHLIGHT, true);
 	options.InitOption(OPT_SYNTAX_HIGHLIGHT_MODE, 1);

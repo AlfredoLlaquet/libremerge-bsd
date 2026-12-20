@@ -136,9 +136,10 @@ rest:
 | `app/i18n/libremerge_es.ts` | `Spanish.po` | Dean Grimm, Jesús M. Delgado 'MacK', Mario Angel, Nelson Ariza, P0rsche-911 |
 | `app/i18n/libremerge_fr.ts` | `French.po` | Lolo S.; Gil Andre, Laurent Ganier, Dominique Saussereau, Jean-F Jolin, Need74, t3chnob0y |
 | `app/i18n/libremerge_pt_BR.ts` | `Brazilian.po` | as listed in the catalog's header |
+| `app/i18n/libremerge_zh_CN.ts` | `ChineseSimplified.po` | Liaobin, xmpdhml, MaysWind, CharlesMengCA, YFdyh000, Yin Gang, zuoyuanchun |
 
 In the files built from WinMerge's catalogs (German, Spanish, Catalan,
-French)
+French, Simplified Chinese)
 every text that is not WinMerge's as it stands carries a translator
 comment, which Qt Linguist shows next to it:
 
@@ -161,10 +162,11 @@ comment, which Qt Linguist shows next to it:
 
 | Catalog | WinMerge's, unchanged | Fitted | LibreMerge's own | Left in English upstream | Changed in review |
 |---|---|---|---|---|---|
-| German | 838 | 211 | 262 | 0 | 3 |
-| Spanish | 819 | 225 | 260 | 10 | 0 |
-| Catalan | 495 | 216 | 262 | 341 | 0 |
-| French | 833 | 237 | 244 | 0 | 0 |
+| German | 910 | 239 | 272 | 0 | 4 |
+| Spanish | 891 | 253 | 272 | 9 | 0 |
+| Catalan | 557 | 245 | 272 | 351 | 0 |
+| French | 909 | 251 | 265 | 0 | 0 |
+| Simplified Chinese | 901 | 197 | 265 | 0 | 62 |
 
 The texts WinMerge's translators wrote stay as they are, the odd ones
 included: a text follows WinMerge's wording until a review says
@@ -178,6 +180,19 @@ Dateien oder Ordner" reads oddly, the Shift+Delete hint of the path
 fields likewise "kürzlich verwendeten Pfad". In the binary comparison's
 own dialogs, the values at the caret read "Anzeige der Werte an der
 Cursorposition:" and the font size "Schriftgröße in Punkten:".
+
+The Simplified Chinese catalog came with a native speaker's review by
+@hinextxx in pull request #32, which rewords 62 of WinMerge's texts:
+Redo reads 重做, where WinMerge's 重复 means "repeat"; a project is a
+项目 rather than a 工程; Compare As reads 比较方式, where WinMerge's
+重新比较 means "recompare"; the sides of a filter condition are
+左操作数 and 右操作数 and its operator 运算符; Remove, in the folders
+LibreMerge may open, reads 移除, as nothing is deleted; and the
+messages read more naturally, three of them mending slips of WinMerge's
+(the filter template message without its %2, the second path numbered
+3, misplaced quotation marks). Two of WinMerge's labels lack the
+opening parenthesis or the ampersand of their accelerator: fixed, and
+said so in their notes.
 
 The French catalog keeps WinMerge's French typography in LibreMerge's own
 texts too: a space before a colon or a question mark, and the panes
@@ -478,6 +493,18 @@ branch), `DirScan.cpp` (Plugins/MergeAppCOMClass), `DiffWrapper.cpp`
   char
 - `DiffWrapper.cpp`: static `linelen` renamed `linelen_dw` (collides with
   coretools under tchar_t == char)
+- `DiffWrapper.cpp` (the patch file, Tools > Generate Patch):
+  `SetCreatePatchFile` turns `/` into `\` on Windows only (elsewhere it
+  made the path one that does not open); the "Include command line" line
+  prints its switches with `%s` where `String` is `char` (`%S` is a wide
+  string there, undefined with a narrow one); and a side read from the
+  null device gets no time, the epoch, as Windows' `NUL` gives it
+  (`/dev/null` answers with the device node's)
+- `PatchHTML.cpp`: the HTML patch's title is "LibreMerge File Compare
+  Report"
+- `diffutils/src/io.c`: `isnulldev` also knows `/dev/null` off Windows
+  (a side of a patch with no file; a character device, it failed an
+  assertion meant for pipes)
 - `Logger.h/.cpp`: `std::string` overload is `_UNICODE`-only (same
   signature as `String` otherwise)
 - `UnicodeString.h`: `%lld`/`%llu` instead of MSVC `%I64d`/`%I64u` on

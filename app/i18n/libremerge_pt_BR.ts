@@ -39,6 +39,10 @@
         <source>Version %1 (%2)</source>
         <translation>Versão %1 (%2)</translation>
     </message>
+    <message>
+        <source>Support LibreMerge...</source>
+        <translation>Apoiar o LibreMerge...</translation>
+    </message>
 </context>
 <context>
     <name>ComparisonResultFilterDialog</name>
@@ -1143,6 +1147,82 @@ Limpe o filtro de exibição ou ajuste o filtro para mostrar todas as linhas ant
         <source>Failed to execute external editor: %1</source>
         <translation>Falha ao executar o editor externo: %1</translation>
     </message>
+    <message>
+        <source>To keep the backup beside the file, LibreMerge needs your permission to write in its folder:
+%1
+
+Click Allow to give it, or pick a folder above it.</source>
+        <translation>Para guardar o backup ao lado do arquivo, o LibreMerge precisa da sua permissão para gravar na pasta dele:
+%1
+
+Clique em Permitir para dá-la, ou escolha uma pasta acima dela.</translation>
+    </message>
+</context>
+<context>
+    <name>FileReport</name>
+    <message>
+        <source>Error creating the report:
+%1</source>
+        <translation>Erro ao criar o relatório:
+%1</translation>
+    </message>
+    <message>
+        <source>Cannot open file
+%1
+
+%2</source>
+        <translation>Não foi possível abrir o arquivo
+%1
+
+%2</translation>
+    </message>
+</context>
+<context>
+    <name>FileReportDialog</name>
+    <message>
+        <source>File Compare Report</source>
+        <translation>Relatório de Comparação de Arquivos</translation>
+    </message>
+    <message>
+        <source>Comparisons to include:</source>
+        <translation>Comparações a incluir:</translation>
+    </message>
+    <message>
+        <source>Report &amp;file:</source>
+        <translation>&amp;Arquivo de relatório:</translation>
+    </message>
+    <message>
+        <source>&amp;Browse...</source>
+        <translation>&amp;Navegar...</translation>
+    </message>
+    <message>
+        <source>&amp;Copy to clipboard</source>
+        <translation>C&amp;opiar para a área de transferência</translation>
+    </message>
+    <message>
+        <source>Open report after &amp;generating</source>
+        <translation>Abrir relatório após &amp;geração</translation>
+    </message>
+    <message>
+        <source>&amp;Include all image pages</source>
+        <translation>&amp;Incluir todas as páginas de imagens</translation>
+    </message>
+    <message>
+        <source>\u24D8 The report uses the current comparison settings.</source>
+        <translation>\u24D8 O relatório usa as configurações de comparação atuais.</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Save As</source>
+        <translation>Salvar Como</translation>
+    </message>
 </context>
 <context>
     <name>FilepathEdit</name>
@@ -1692,6 +1772,30 @@ O arquivo pode ser somente leitura.</translation>
         </translation>
     </message>
     <message>
+        <source>To write the report, LibreMerge needs your permission to write in this folder:
+%1
+
+Click Allow to give it, or pick a folder above it.</source>
+        <translation>Para gravar o relatório, o LibreMerge precisa da sua permissão para gravar nesta pasta:
+%1
+
+Clique em Permitir para dá-la, ou escolha uma pasta acima dela.</translation>
+    </message>
+    <message>
+        <source>Failed to copy to clipboard.</source>
+        <translation>Não foi possível copiar para a área de transferência.</translation>
+    </message>
+    <message>
+        <source>Error creating the report:
+%1</source>
+        <translation>Erro ao criar o relatório:
+%1</translation>
+    </message>
+    <message>
+        <source>Report created successfully.</source>
+        <translation>Relatório criado com sucesso.</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
@@ -1772,6 +1876,96 @@ O arquivo pode ser somente leitura.</translation>
             <numerusform>%n item não pôde ser movido para a Lixeira.</numerusform>
             <numerusform>%n itens não puderam ser movidos para a Lixeira.</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>FolderReport</name>
+    <message>
+        <source>Compare %1 with %2 and %3</source>
+        <translation>Comparar %1 com %2 e %3</translation>
+    </message>
+    <message>
+        <source>Compare %1 with %2</source>
+        <translation>Comparar %1 com %2</translation>
+    </message>
+    <message>
+        <source>HTML Files (*.htm *.html);;All Files (*)</source>
+        <translation>Arquivos HTML (*.htm *.html);;Todos os Arquivos (*)</translation>
+    </message>
+    <message>
+        <source>XML Files (*.xml);;All Files (*)</source>
+        <translation>Arquivos XML (*.xml);;Todos os Arquivos (*)</translation>
+    </message>
+    <message>
+        <source>Text Files (*.csv *.asc *.rpt *.txt);;All Files (*)</source>
+        <translation>Arquivos de Texto (*.csv *.asc *.rpt *.txt);;Todos os Arquivos (*)</translation>
+    </message>
+    <message>
+        <source>Comma-separated list</source>
+        <translation>Lista separada por vírgulas</translation>
+    </message>
+    <message>
+        <source>Tab-separated list</source>
+        <translation>Lista separada por tabulações</translation>
+    </message>
+    <message>
+        <source>Simple HTML</source>
+        <translation>HTML Simples</translation>
+    </message>
+    <message>
+        <source>Simple XML</source>
+        <translation>XML Simples</translation>
+    </message>
+    <message>
+        <source>Folder does not exist.</source>
+        <translation>A pasta não existe.</translation>
+    </message>
+</context>
+<context>
+    <name>FolderReportDialog</name>
+    <message>
+        <source>Folder Compare Report</source>
+        <translation>Relatório de Comparação de Pastas</translation>
+    </message>
+    <message>
+        <source>Report &amp;file:</source>
+        <translation>&amp;Arquivo de relatório:</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>Navegar...</translation>
+    </message>
+    <message>
+        <source>&amp;Style:</source>
+        <translation>&amp;Estilo:</translation>
+    </message>
+    <message>
+        <source>&amp;Include file compare report</source>
+        <translation>&amp;Incluir relatório de comparação de arquivos</translation>
+    </message>
+    <message>
+        <source>&amp;Copy to clipboard</source>
+        <translation>C&amp;opiar para a área de transferência</translation>
+    </message>
+    <message>
+        <source>Open report after &amp;generating</source>
+        <translation>Abrir relatório após &amp;geração</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Save As</source>
+        <translation>Salvar Como</translation>
+    </message>
+    <message>
+        <source>Specify an output file.</source>
+        <translation>Especifique um arquivo de saída.</translation>
     </message>
 </context>
 <context>
@@ -3337,6 +3531,16 @@ O arquivo pode ser somente leitura.</translation>
         <translation>Re&amp;comparar</translation>
     </message>
     <message>
+        <source>To write the report, LibreMerge needs your permission to write in this folder:
+%1
+
+Click Allow to give it, or pick a folder above it.</source>
+        <translation>Para gravar o relatório, o LibreMerge precisa da sua permissão para gravar nesta pasta:
+%1
+
+Clique em Permitir para dá-la, ou escolha uma pasta acima dela.</translation>
+    </message>
+    <message>
         <source>&amp;Image</source>
         <translation>&amp;Imagem</translation>
     </message>
@@ -3491,6 +3695,14 @@ O arquivo pode ser somente leitura.</translation>
         <translation>F&amp;iltros...</translation>
     </message>
     <message>
+        <source>&amp;Generate Patch...</source>
+        <translation>&amp;Gerar Patch...</translation>
+    </message>
+    <message>
+        <source>Generate &amp;Report...</source>
+        <translation>Gerar &amp;Relatório...</translation>
+    </message>
+    <message>
         <source>Could not reload:
 %1</source>
         <translation>Não foi possível recarregar:
@@ -3529,6 +3741,14 @@ O arquivo pode ser somente leitura.</translation>
 %1
 
 %2</translation>
+    </message>
+    <message>
+        <source>Save all files first.
+
+Creating a patch requires no unsaved changes.</source>
+        <translation>Salve todos os arquivos primeiro.
+
+A criação de um patch requer que não haja alterações não salvas.</translation>
     </message>
     <message>
         <source>Select Files or Folders</source>
@@ -3576,6 +3796,14 @@ O arquivo pode ser somente leitura.</translation>
         <source>&amp;Marker...</source>
         <translation>&amp;Marcador...</translation>
     </message>
+    <message>
+        <source>&amp;Support LibreMerge...</source>
+        <translation>A&amp;poiar o LibreMerge...</translation>
+    </message>
+    <message>
+        <source>Report created successfully.</source>
+        <translation>Relatório criado com sucesso.</translation>
+    </message>
 </context>
 <context>
     <name>MatchInsideDialog</name>
@@ -3621,6 +3849,10 @@ Reload?</source>
 desde o último escaneamento.
 
 Recarregar?</translation>
+    </message>
+    <message>
+        <source>Report file already exists. Overwrite?</source>
+        <translation>O arquivo de relatório já existe. Sobrescrever?</translation>
     </message>
     <message>
         <source>Unable to backup original file:
@@ -3685,6 +3917,24 @@ Mas diferem no nível binário.</translation>
     <message>
         <source>Copy all differences to other file?</source>
         <translation>Copiar todas as diferenças para o outro arquivo?</translation>
+    </message>
+    <message>
+        <source>Some selected items are identical or skipped.
+Process only items with differences?</source>
+        <translation>Alguns itens selecionados são idênticos ou pulados.
+Processar apenas os itens com diferenças?</translation>
+    </message>
+    <message>
+        <source>Cannot create patch from binary files.</source>
+        <translation>Não é possível criar patch a partir de arquivos binários.</translation>
+    </message>
+    <message>
+        <source>Patch file already exists. Overwrite?</source>
+        <translation>O arquivo de patch já existe. Sobrescrever?</translation>
+    </message>
+    <message>
+        <source>Patch file written.</source>
+        <translation>Arquivo de patch gravado.</translation>
     </message>
     <message>
         <source>Create matching folder:
@@ -4915,12 +5165,178 @@ $linenum: Número da linha atual do cursor</translation>
         <source>Detect archive type from file signature</source>
         <translation>Detectar o tipo de arquivo compactado pela assinatura do arquivo</translation>
     </message>
+    <message>
+        <source>Folders LibreMerge may open</source>
+        <translation>Pastas que o LibreMerge pode abrir</translation>
+    </message>
+    <message>
+        <source>LibreMerge opens the files and folders you pick, drop on it or open it with, and those in these folders without asking.</source>
+        <translation>O LibreMerge abre os arquivos e pastas que você escolhe, solta sobre ele ou abre com ele, e os destas pastas sem perguntar.</translation>
+    </message>
+    <message>
+        <source>&amp;Add...</source>
+        <translation>&amp;Adicionar...</translation>
+    </message>
+    <message>
+        <source>Re&amp;move</source>
+        <translation>Re&amp;mover</translation>
+    </message>
 </context>
 <context>
     <name>PaneSearch</name>
     <message>
         <source>Cannot find string &quot;%1&quot;.</source>
         <translation>Não é possível encontrar a string “%1”.</translation>
+    </message>
+</context>
+<context>
+    <name>PatchDialog</name>
+    <message>
+        <source>Patch Generator</source>
+        <translation>Gerador de Patches</translation>
+    </message>
+    <message>
+        <source>Comparisons to include:</source>
+        <translation>Comparações a incluir:</translation>
+    </message>
+    <message>
+        <source>File...</source>
+        <translation>Arquivo...</translation>
+    </message>
+    <message>
+        <source>Folder...</source>
+        <translation>Pasta...</translation>
+    </message>
+    <message>
+        <source>File&amp;1:</source>
+        <translation>Arquivo&amp;1:</translation>
+    </message>
+    <message>
+        <source>&amp;Browse...</source>
+        <translation>&amp;Navegar...</translation>
+    </message>
+    <message>
+        <source>File&amp;2:</source>
+        <translation>Arquivo&amp;2:</translation>
+    </message>
+    <message>
+        <source>Br&amp;owse...</source>
+        <translation>Na&amp;vegar...</translation>
+    </message>
+    <message>
+        <source>&amp;Copy to clipboard</source>
+        <translation>C&amp;opiar para a área de transferência</translation>
+    </message>
+    <message>
+        <source>&amp;Swap</source>
+        <translation>&amp;Trocar</translation>
+    </message>
+    <message>
+        <source>&amp;Append to existing file</source>
+        <translation>&amp;Anexar ao arquivo existente</translation>
+    </message>
+    <message>
+        <source>&amp;Result:</source>
+        <translation>&amp;Resultado:</translation>
+    </message>
+    <message>
+        <source>Bro&amp;wse...</source>
+        <translation>Nav&amp;egar...</translation>
+    </message>
+    <message>
+        <source>&amp;Format</source>
+        <translation>&amp;Formato</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normal</translation>
+    </message>
+    <message>
+        <source>Context</source>
+        <translation>Contexto</translation>
+    </message>
+    <message>
+        <source>Unified</source>
+        <translation>Unificado</translation>
+    </message>
+    <message>
+        <source>St&amp;yle:</source>
+        <translation>E&amp;stilo:</translation>
+    </message>
+    <message>
+        <source>&amp;Context:</source>
+        <translation>&amp;Contexto:</translation>
+    </message>
+    <message>
+        <source>Inclu&amp;de command line</source>
+        <translation>Inclu&amp;ir linha de comando</translation>
+    </message>
+    <message>
+        <source>Open in e&amp;xternal editor</source>
+        <translation>Abrir no e&amp;ditor externo</translation>
+    </message>
+    <message>
+        <source>Defaults</source>
+        <translation>Padrões</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>[%1 files selected]</source>
+        <translation>[%1 arquivos selecionados]</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Abrir</translation>
+    </message>
+    <message>
+        <source>All Files (*)</source>
+        <translation>Todos os Arquivos (*)</translation>
+    </message>
+    <message>
+        <source>Save As</source>
+        <translation>Salvar Como</translation>
+    </message>
+    <message>
+        <source>Output path is not absolute: %1</source>
+        <translation>O caminho de saída não é absoluto: %1</translation>
+    </message>
+</context>
+<context>
+    <name>PatchTool</name>
+    <message>
+        <source>To write the patch file, LibreMerge needs your permission to write in this folder:
+%1
+
+Click Allow to give it, or pick a folder above it.</source>
+        <translation>Para gravar o arquivo de patch, o LibreMerge precisa da sua permissão para gravar nesta pasta:
+%1
+
+Clique em Permitir para dá-la, ou escolha uma pasta acima dela.</translation>
+    </message>
+    <message>
+        <source>Folder does not exist.</source>
+        <translation>A pasta não existe.</translation>
+    </message>
+    <message>
+        <source>The patch file cannot be one of the compared files:
+%1</source>
+        <translation>O arquivo de patch não pode ser um dos arquivos comparados:
+%1</translation>
+    </message>
+    <message>
+        <source>An error occurred while comparing files.</source>
+        <translation>Ocorreu um erro ao comparar os arquivos.</translation>
+    </message>
+    <message>
+        <source>Could not write to file %1.</source>
+        <translation>Não foi possível gravar no arquivo %1.</translation>
     </message>
 </context>
 <context>
@@ -5089,6 +5505,43 @@ de2	para2
 %1</source>
         <translation>Falha ao criar o arquivo:
 %1</translation>
+    </message>
+</context>
+<context>
+    <name>SandboxAccess</name>
+    <message>
+        <source>Allow</source>
+        <translation>Permitir</translation>
+    </message>
+    <message>
+        <source>LibreMerge needs your permission to open the folder:
+%1
+
+Click Allow to let it open this folder, or pick a folder above it.</source>
+        <translation>O LibreMerge precisa da sua permissão para abrir a pasta:
+%1
+
+Clique em Permitir para que ele abra esta pasta, ou escolha uma pasta acima dela.</translation>
+    </message>
+    <message>
+        <source>LibreMerge needs your permission to open:
+%1
+
+Click Allow to let it open the folder shown, or pick a folder above it.</source>
+        <translation>O LibreMerge precisa da sua permissão para abrir:
+%1
+
+Clique em Permitir para que ele abra a pasta mostrada, ou escolha uma pasta acima dela.</translation>
+    </message>
+    <message>
+        <source>The folder picked does not hold:
+%1</source>
+        <translation>A pasta escolhida não contém:
+%1</translation>
+    </message>
+    <message>
+        <source>Pick a folder for LibreMerge to open, with the files and folders in it.</source>
+        <translation>Escolha uma pasta para o LibreMerge abrir, com os arquivos e pastas dentro dela.</translation>
     </message>
 </context>
 <context>
@@ -5547,6 +6000,73 @@ Limpe o filtro de exibição ou ajuste o filtro para mostrar todas as linhas ant
     <message>
         <source>Cancel</source>
         <translation>Cancelar</translation>
+    </message>
+</context>
+<context>
+    <name>TipJarDialog</name>
+    <message>
+        <source>Support LibreMerge</source>
+        <translation>Apoiar o LibreMerge</translation>
+    </message>
+    <message>
+        <source>LibreMerge is free software, and every part of it is there for everyone. If it helps you, you can leave a tip to support its development. A tip unlocks nothing: it is a thank-you.</source>
+        <translation>O LibreMerge é software livre, e tudo nele está disponível para todos. Se ele ajuda você, você pode deixar uma gorjeta para apoiar o desenvolvimento dele. A gorjeta não libera nada: é um agradecimento.</translation>
+    </message>
+    <message>
+        <source>Try Again</source>
+        <translation>Tentar Novamente</translation>
+    </message>
+    <message>
+        <source>Small Tip</source>
+        <translation>Gorjeta Pequena</translation>
+    </message>
+    <message>
+        <source>Medium Tip</source>
+        <translation>Gorjeta Média</translation>
+    </message>
+    <message>
+        <source>Large Tip</source>
+        <translation>Gorjeta Grande</translation>
+    </message>
+    <message>
+        <source>Generous Tip</source>
+        <translation>Gorjeta Generosa</translation>
+    </message>
+    <message>
+        <source>Asking the App Store for the prices...</source>
+        <translation>Consultando os preços na App Store...</translation>
+    </message>
+    <message>
+        <source>The App Store has no tips for LibreMerge at the moment.</source>
+        <translation>A App Store não tem gorjetas para o LibreMerge no momento.</translation>
+    </message>
+    <message>
+        <source>The App Store could not be reached: %1</source>
+        <translation>Não foi possível acessar a App Store: %1</translation>
+    </message>
+    <message>
+        <source>Purchases are turned off on this Mac, in Screen Time&apos;s content and privacy restrictions.</source>
+        <translation>As compras estão desativadas neste Mac, nas restrições de conteúdo e privacidade do Tempo de Uso.</translation>
+    </message>
+    <message>
+        <source>Waiting for the App Store...</source>
+        <translation>Aguardando a App Store...</translation>
+    </message>
+    <message>
+        <source>Thank you for your tip!</source>
+        <translation>Obrigado pela sua gorjeta!</translation>
+    </message>
+    <message>
+        <source>Your tip is waiting for approval, and goes through once it is approved.</source>
+        <translation>Sua gorjeta está aguardando aprovação e será concluída assim que for aprovada.</translation>
+    </message>
+    <message>
+        <source>The tip did not go through.</source>
+        <translation>A gorjeta não foi concluída.</translation>
+    </message>
+    <message>
+        <source>The tip did not go through: %1</source>
+        <translation>A gorjeta não foi concluída: %1</translation>
     </message>
 </context>
 </TS>

@@ -47,7 +47,7 @@ make show=PKGFILE
 
 The first `make` installs build and runtime dependencies from the OpenBSD package mirrors. The second turns off binary fetching for LibreMerge itself and builds the candidate from the supplied archive. The framework stages the installation and checks the packing list. `lib-depends-check` verifies its shared library declarations, and the last command prints the full path to `libremerge-1.8.0.tgz`.
 
-## Build and verify a development candidate
+## Build and verify a release candidate
 
 After building the Git checkout using the main README, run the following at the top of that checkout as your regular user. The helper combines the files at the current Git commit with the verified sources from its CMake download directory. Commit any local changes you intend to include in the package before creating this archive.
 
@@ -57,6 +57,6 @@ sh packaging/openbsd/make-source.sh "$PWD/build/_deps/openbsd-distfiles" "$PWD/o
 
 The port recipe is extracted from this archive when the overlay is prepared. Each candidate gets private distfiles, build objects and package output, so a previous candidate with the same package name cannot satisfy the build. The helper creates the OpenBSD `distinfo` for those exact archive bytes. The independently distributed `SHA256` verifies the archive before this step.
 
-The OpenBSD workflow verifies the documented source update on an existing checkout, builds and installs the application, runs CTest and the application self-tests, then builds the port from the complete archive. A separate job boots the official installer on an empty virtual disk. It tests a fresh package installation and an upgrade from the previous package with `pkg_add -u`. It opens file and folder comparisons in X11, saves a merge, and compares the saved file and its backup with the original fixtures. Successful runs offer the standalone `.tgz` and a bundle containing its corresponding source and checksums. The FreeBSD workflow exercises its own source builds, package installations and upgrades.
+For each release, start the OpenBSD workflow manually. One virtual machine builds and installs the application, verifies the documented source update on an existing checkout, and runs CTest and the application tests. A second builds the port from the complete archive of the same commit. A separate job boots the official installer on an empty virtual disk. It tests a fresh package installation and an upgrade from the previous package with `pkg_add -u`. It opens file and folder comparisons in X11, saves a merge, and compares the saved file and its backup with the original fixtures. After both the source and package tests pass, the workflow offers the standalone `.tgz` and a bundle containing its corresponding source and checksums. The FreeBSD workflow exercises its own source builds, package installations and upgrades.
 
 For another OpenBSD release or architecture, use that release’s matching base system, ports tree and package set, and verify the resulting binary in a fresh installation. When publishing a changed package for an existing OpenBSD release, update the port’s version or `REVISION` so `pkg_add -u` can recognize the upgrade.

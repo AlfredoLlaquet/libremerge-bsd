@@ -91,6 +91,14 @@ void setOpenPathForTest(std::function<QString(const QString &start)> answer);
     Options > System, its %VAR% variables expanded, $linenum the line and
     $file the file (put at the end when the command does not say where);
     an error box when it cannot start. */
+#ifdef Q_OS_MACOS
+/** open's command line (/usr/bin/open -t, -e or -a an application, and the
+    files), done through LaunchServices, as the App Sandbox runs no open:
+    false for another command; started, whether the application was asked
+    to open the files. */
+bool openThroughLaunchServices(const QStringList &command, bool *started);
+#endif
+
 bool openInExternalEditor(QWidget *parent, const QString &file, int line = 1);
 /** The command it would start (for tests): the program and its
     arguments. */
@@ -98,5 +106,16 @@ QStringList externalEditorCommand(const QString &file, int line);
 /** Start nothing, hand the command here instead (for tests); an empty
     function starts it again. */
 void setExternalEditorForTest(std::function<bool(const QStringList &command)> run);
+
+/** The folder a file is in, or the nearest one above it that exists. */
+QString nearestExistingFolder(const QString &path);
+/** Whether a file can be written where it goes (a patch, a report): the
+    file opened to append and closed, gone again if it was not there; in
+    the App Sandbox a folder's permissions do not tell. */
+bool canWriteFile(const QString &path);
+/** In the App Sandbox, a file about to be written to a path typed by
+    hand: the user asked for its folder, with the reason, when LibreMerge
+    cannot write there yet. Nothing outside the sandbox. */
+void ensureWriteAccess(QWidget *parent, const QString &path, const QString &reason);
 
 } // namespace lm

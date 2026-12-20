@@ -73,6 +73,16 @@ check_installation() (
   test -s "$work/files.png"
   test -s "$work/folders.png"
   "$app" --selftest-folder-sync
+  # Read the reports written by the installed command, including paths with spaces.
+  "$app" -noninteractive -noprefs -or "$work/file comparison.html" \
+      "$work/left/example.txt" "$work/right/example.txt"
+  grep -Fq 'cmp-table-text' "$work/file comparison.html"
+  grep -Fq '</html>' "$work/file comparison.html"
+  "$app" -noninteractive -noprefs -or "$work/folder comparison.csv" "$work/left" "$work/right"
+  grep -Fq 'example.txt' "$work/folder comparison.csv"
+  cmp "$work/before.txt" "$work/right/example.txt"
+  printf 'first\nleft\nlast\n' | cmp - "$work/left/example.txt"
+  echo "The file and folder reports passed. Both input files are unchanged."
   status=0
   "$app" -noninteractive -enableexitcode -noprefs "$work/left/example.txt" "$work/right/example.txt" || status=$?
   test "$status" -eq 1

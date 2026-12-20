@@ -45,7 +45,8 @@ test ! -e /usr/local/bin/libremerge
 (cd previous && sha256 -C SHA256 "$previous_pkgname.tgz")
 env TRUSTED_PKG_PATH="$PWD/previous" PKG_PATH=installpath pkg_add -I "$previous_pkgname"
 pkg_info -q | grep -Fx "$previous_pkgname"
-test -x /usr/local/share/kio/servicemenus/libremerge.desktop
+test -f /usr/local/share/applications/libremerge.desktop
+test ! -e /usr/local/share/kio/servicemenus/libremerge.desktop
 su -l lmtest -c 'mkdir -p ~/.config/LibreMerge && printf "[Appearance]\nTheme=dark\n" > ~/.config/LibreMerge/LibreMerge.conf'
 
 # Exercise the README update and verify that an existing preference survives.

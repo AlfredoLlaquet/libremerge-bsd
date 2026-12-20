@@ -3,9 +3,12 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <ctime>
 #include <QHash>
 #include <QApplication>
 #include <QClipboard>
+#include <QBuffer>
+#include <QMimeData>
 #include <QGuiApplication>
 #include <QScreen>
 #include <QCommandLineParser>
@@ -95,6 +98,7 @@
 #include "WildcardDropList.h"
 #include "OptionsEditorSyntax.h"
 #include "OptionsFile.h"
+#include "SandboxAccess.h"
 #include "Settings.h"
 #include "ShellIntegration.h"
 #include "ShellMenus.h"
@@ -110,6 +114,13 @@
 #include "FileOps.h"
 #include "FolderCompareDriver.h"
 #include "FolderCompareView.h"
+#include "PatchDialog.h"
+#include "FolderReport.h"
+#include "FolderReportDialog.h"
+#include "FileReport.h"
+#include "FileReportDialog.h"
+#include "PatchTool.h"
+#include "WindowListWidget.h"
 #include <archive.h>
 #include <archive_entry.h>
 #include <sys/stat.h>
@@ -117,6 +128,7 @@
 #include "AboutDialog.h"
 #include "CommandLine.h"
 #include "DesktopIntegration.h"
+#include "Translations.h"
 #include "ArchiveCompare.h"
 #include "MainWindow.h"
 #include "NewComparisonView.h"
@@ -137,7 +149,10 @@
 #include "OptionsDialog.h"
 #include "OptionsProject.h"
 #include "ProjectFile.h"
+#include "Screenshots.h"
 #include "Theme.h"
+#include "TipJar.h"
+#include "TipJarDialog.h"
 #ifdef LM_HAVE_PORTAL
 #include "PortalAppearance.h"
 #include <QDBusConnection>
@@ -396,6 +411,80 @@ int runCommandLine(const lm::CommandLine &cmd)
 		window.showMaximized();
 	else
 		window.show();
+	// the App Store's pictures (packaging/appstore/make_screenshots.sh): the
+	// window as the command line opened it (descriptions, -inifile's options
+	// and all) saved to LIBREMERGE_SCREENSHOT at LIBREMERGE_SCREENSHOT_SIZE
+	// (1280x800, the store's 2560x1600 on a Retina display), and the run ends
+	const QString screenshot = qEnvironmentVariable("LIBREMERGE_SCREENSHOT");
+	if (!screenshot.isEmpty())
+	{
+		const QStringList size = qEnvironmentVariable("LIBREMERGE_SCREENSHOT_SIZE",
+			QStringLiteral("1280x800")).split(QLatin1Char('x'));
+		const QSize target(size.value(0).toInt(), size.value(1).toInt());
+		// the tips' review picture: LIBREMERGE_SCREENSHOT_TIPS, their prices
+		// as the App Store shows them, comma separated, smallest first; the
+		// tips' window over LibreMerge's, a store answering those prices in
+		// place of the App Store's
+		const QStringList tipPrices = qEnvironmentVariable("LIBREMERGE_SCREENSHOT_TIPS")
+			.split(QLatin1Char(','), Qt::SkipEmptyParts);
+		if (!tipPrices.isEmpty())
+		{
+			lm::TipBackend backend;
+			backend.load = [tipPrices](
+							   std::function<void(const QList<lm::Tip> &, const QString &)> done) {
+				const QStringList ids = lm::tipProductIds();
+				QList<lm::Tip> tips;
+				for (int i = 0; i < ids.size() && i < tipPrices.size(); ++i)
+					tips.append({ ids.at(i), tipPrices.at(i).trimmed() });
+				done(tips, QString());
+			};
+			backend.purchase = [](const QString &,
+								   std::function<void(lm::TipOutcome, const QString &)> done) {
+				done(lm::TipOutcome::Cancelled, QString());
+			};
+			lm::setTipsForTest(backend);
+		}
+		const bool tips = !tipPrices.isEmpty();
+		// the README's pictures (make_screenshots.sh --readme): the window
+		// framed as macOS draws it, with LIBREMERGE_SCREENSHOT_FRAME; with
+		// LIBREMERGE_SCREENSHOT_HERO, the top one, over the framed window of
+		// that picture
+		const bool frame = !qEnvironmentVariableIsEmpty("LIBREMERGE_SCREENSHOT_FRAME");
+		const QString hero = qEnvironmentVariable("LIBREMERGE_SCREENSHOT_HERO");
+		// and GitHub's social preview, with LIBREMERGE_SCREENSHOT_SOCIAL, the
+		// icon's picture
+		const QString social = qEnvironmentVariable("LIBREMERGE_SCREENSHOT_SOCIAL");
+		QTimer::singleShot(1500, &window, [&window, screenshot, target, tips, frame, hero, social]() {
+			window.showNormal();
+			window.resize(target.isValid() ? target : QSize(1280, 800));
+			TipJarDialog *tipJar = nullptr;
+			if (tips)
+			{
+				tipJar = new TipJarDialog(&window);
+				tipJar->show();
+			}
+			// laid out at its new size, comparisons included
+			QTimer::singleShot(1000, &window, [&window, screenshot, tipJar, frame, hero, social]() {
+				QImage picture = window.grab().toImage();
+				if (tipJar != nullptr)
+					picture = lm::dialogOverWindow(picture,
+						lm::framedWindow(tipJar->grab().toImage(), tipJar->windowTitle(),
+							tipJar->palette()));
+				if (frame || !hero.isEmpty() || !social.isEmpty())
+					picture = lm::framedWindow(picture, window.windowTitle(), window.palette());
+				if (!social.isEmpty())
+					picture = lm::socialPreview(picture, QImage(social));
+				if (!hero.isEmpty())
+				{
+					QImage back(hero);
+					back.setDevicePixelRatio(picture.devicePixelRatio());
+					picture = lm::heroPicture(back, picture);
+				}
+				picture.save(screenshot);
+				QApplication::quit();
+			});
+		});
+	}
 	const int status = QApplication::exec();
 #ifdef Q_OS_MACOS
 	QDesktopServices::unsetUrlHandler(QStringLiteral("libremerge"));
@@ -477,7 +566,7 @@ int main(int argc, char *argv[])
 	QApplication app(argc, argv);
 	QGuiApplication::setDesktopFileName(QStringLiteral("libremerge"));
 	QApplication::setApplicationName(QStringLiteral("LibreMerge"));
-	QApplication::setApplicationVersion(QStringLiteral("1.8.0"));
+	QApplication::setApplicationVersion(QStringLiteral("1.9.0"));
 	QApplication::setOrganizationName(QStringLiteral("LibreMerge"));
 	// selftests run on settings of their own, emptied first: they neither
 	// depend on the user's options nor change them
@@ -534,28 +623,21 @@ int main(int argc, char *argv[])
 	// the whole application follows the chosen theme from the first window
 	lm::Theme::instance()->applyToApplication();
 
-	// translations follow the system language unless overridden by the
-	// Options dialog (Appearance/Language) or, for testing, by the
-	// LIBREMERGE_LANGUAGE environment variable; Qt's own strings load
-	// too when the qtbase catalog is available
-	const QByteArray forcedLanguage = qgetenv("LIBREMERGE_LANGUAGE");
-	const QString configuredLanguage = QSettings()
-		.value(QStringLiteral("Appearance/Language")).toString();
-	const QLocale locale = !forcedLanguage.isEmpty()
-		? QLocale(QString::fromUtf8(forcedLanguage))
-		: (!configuredLanguage.isEmpty()
-			? QLocale(configuredLanguage) : QLocale());
+	// Pick one UI language for LibreMerge and Qt's own menus and dialogs.
+	const QStringList uiLanguages = lm::uiLanguagePreferences();
 	static QTranslator qtTranslator;
-	if (qtTranslator.load(locale, QStringLiteral("qtbase"), QStringLiteral("_"),
-			QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
-		app.installTranslator(&qtTranslator);
 	static QTranslator appTranslator;
-	if (appTranslator.load(locale, QStringLiteral("libremerge"),
-			QStringLiteral("_"), QStringLiteral(":/i18n")))
+	if (lm::loadUiTranslation(appTranslator, uiLanguages))
+	{
+		if (qtTranslator.load(QLocale(appTranslator.language()), QStringLiteral("qtbase"),
+				QStringLiteral("_"), QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+			app.installTranslator(&qtTranslator);
 		app.installTranslator(&appTranslator);
+	}
 	// the codepage "According to LibreMerge User Interface" takes
-	lm::setInterfaceLanguage(appTranslator.isEmpty()
-		? QStringLiteral("en") : appTranslator.language());
+	const QString uiLanguage = appTranslator.isEmpty()
+		? QStringLiteral("en") : appTranslator.language();
+	lm::setInterfaceLanguage(uiLanguage);
 
 	lm::installEngineOptions();
 	lm::installFileFilters();
@@ -573,6 +655,12 @@ int main(int argc, char *argv[])
 		commandLine = lm::CommandLine::parse(compare);
 		runSettings = std::make_unique<RunSettings>(*commandLine);
 	}
+	// in the App Sandbox, the folders the user let LibreMerge open, the
+	// temporary and backup ones among them, open from the start
+	lm::startAllowedFolders();
+	// in the Mac App Store edition, the tips the App Store hands over
+	// outside a purchase, finished as early as can be (TipJar.cpp)
+	lm::startTipListener();
 	// this run's temp folder (CMergeApp::SetupTempPath), gone with it, and
 	// those of runs that ended without removing theirs (ExitInstance)
 	lm::setupTempPath();
@@ -717,12 +805,27 @@ int main(int argc, char *argv[])
 	QCommandLineOption selftestBackupOpt(QStringLiteral("selftest-backup"),
 		QStringLiteral("Exercise Options > Backup Files: where a backup goes, its name, the question when one fails, and the backups of a save and of a folder copy (for testing)"));
 	parser.addOption(selftestBackupOpt);
+	QCommandLineOption selftestPatchOpt(QStringLiteral("selftest-patch"),
+		QStringLiteral("Exercise Tools > Generate Patch: the patch in each style, two folders' files, the dialog, and the items of a folder comparison and of the open ones (for testing)"));
+	parser.addOption(selftestPatchOpt);
+	QCommandLineOption selftestFileReportOpt(QStringLiteral("selftest-file-report"),
+		QStringLiteral("Exercise Tools > Generate Report of file comparisons, -or of one and the folder report's file reports (for testing)"));
+	parser.addOption(selftestFileReportOpt);
+	QCommandLineOption selftestFolderReportOpt(QStringLiteral("selftest-folder-report"),
+		QStringLiteral("Exercise Tools > Generate Report of a folder comparison and -or: the four styles, the list they take, the dialog and the clipboard (for testing)"));
+	parser.addOption(selftestFolderReportOpt);
 	QCommandLineOption selftestOptionsFileOpt(QStringLiteral("selftest-options-file"),
 		QStringLiteral("Exercise the Import and Export buttons of the Options: a file with every option, read back and from WinMerge (for testing)"));
 	parser.addOption(selftestOptionsFileOpt);
 	QCommandLineOption selftestShellIntegrationOpt(QStringLiteral("selftest-shell-integration"),
 		QStringLiteral("Exercise Options > Shell Integration, the file manager's menu, the icon menu's tasks, Clear all recent items and Compare As (for testing)"));
 	parser.addOption(selftestShellIntegrationOpt);
+	QCommandLineOption selftestSandboxAccessOpt(QStringLiteral("selftest-sandbox-access"),
+		QStringLiteral("Exercise the App Sandbox's way to the files (Mac App Store edition): what was opened kept, what was not asked for, the allowed folders, a backup's folder (for testing)"));
+	parser.addOption(selftestSandboxAccessOpt);
+	QCommandLineOption selftestTipJarOpt(QStringLiteral("selftest-tip-jar"),
+		QStringLiteral("Exercise the Mac App Store edition's tips: Help > Support LibreMerge, the prices in order, a purchase's ends (for testing)"));
+	parser.addOption(selftestTipJarOpt);
 	QCommandLineOption selftestEolOpt(QStringLiteral("selftest-eol"),
 		QStringLiteral("Exercise the line endings: files of mixed endings kept, real endings compared and the question about files that end their lines otherwise (for testing)"));
 	parser.addOption(selftestEolOpt);
@@ -1308,6 +1411,13 @@ int main(int argc, char *argv[])
 			});
 			search->editMark();
 			TextMarkerDialog::setPresenterForTest({});
+			// the report dialogs, the folder's and the files'
+			{
+				FolderReportDialog folderReport;
+				report(QStringLiteral("Folder Compare Report dialog"), dialogLabels(&folderReport), true);
+				FileReportDialog fileReport({});
+				report(QStringLiteral("File Compare Report dialog"), dialogLabels(&fileReport), true);
+			}
 			// the context menus of a pane and of a table's cell, on the sides
 			// they differ on
 			const auto reportMenu = [&](const QString &where, QMenu &menu) {
@@ -1353,12 +1463,6 @@ int main(int argc, char *argv[])
 		// macOS application menu) come from qtbase_<lang>.qm, which the
 		// packages must ship next to the app: the 0.9.4 dmg and AppImages
 		// did not, so pt-BR users saw "Cancel" and "Paste" in English
-		const QString language = locale.name();
-		if (language.startsWith(QStringLiteral("en")))
-		{
-			printf("skipped: English UI\n");
-			return 0;
-		}
 		// held in variables so lupdate does not copy these into LibreMerge's
 		// own catalog: the answer must come from Qt's qtbase_<lang>.qm, or
 		// this test would pass without it
@@ -1371,9 +1475,17 @@ int main(int argc, char *argv[])
 		// LibreMerge's own catalog is in the binary: a language it is
 		// translated to has its menus in that language
 		const QString fileMenu = MainWindow::tr("&File");
-		printf("%s: Cancel -> %s, &Paste -> %s, &File -> %s (translations: %s)\n",
-			qPrintable(language), qPrintable(cancel), qPrintable(paste), qPrintable(fileMenu),
+		printf("%s -> %s: Cancel -> %s, &Paste -> %s, &File -> %s (translations: %s)\n",
+			qPrintable(uiLanguages.join(QStringLiteral(", "))), qPrintable(uiLanguage),
+			qPrintable(cancel), qPrintable(paste), qPrintable(fileMenu),
 			qPrintable(QLibraryInfo::path(QLibraryInfo::TranslationsPath)));
+		// A system with no matching catalog also falls back to English.
+		// A non-English catalog explicitly requested by the suite must load.
+		if (QLocale(uiLanguages.value(0)).language() == QLocale::English
+			|| (appTranslator.isEmpty() && qEnvironmentVariableIsEmpty("LIBREMERGE_LANGUAGE")))
+			return (appTranslator.isEmpty() && cancel == QStringLiteral("Cancel")
+				&& paste == QStringLiteral("&Paste")
+				&& fileMenu == QStringLiteral("&File")) ? 0 : 1;
 		return (cancel != QStringLiteral("Cancel")
 			&& paste != QStringLiteral("&Paste")
 			&& fileMenu != QStringLiteral("&File")) ? 0 : 1;
@@ -1689,12 +1801,15 @@ int main(int argc, char *argv[])
 			const char *const names[] = { "helpProjectPage", "helpReportProblem", "helpTranslate" };
 			const QUrl pages[] = { lm::projectPage(), lm::projectIssuesPage(),
 				lm::projectTranslationsPage() };
-			bool fine = items.size() == 5 && items.at(3)->isSeparator()
-				&& items.at(4)->menuRole() == QAction::AboutRole;
+			// (and, in the Mac App Store edition, its tips' item under them)
+			const int tips = lm::tipsAvailable() ? 1 : 0;
+			bool fine = items.size() == 5 + tips && items.at(3 + tips)->isSeparator()
+				&& items.at(4 + tips)->menuRole() == QAction::AboutRole
+				&& (tips == 0 || items.at(3)->objectName() == QLatin1String("helpSupport"));
 			QSet<QChar> mnemonics;
-			for (int i = 0; fine && i < 5; ++i)
+			for (int i = 0; fine && i < 5 + tips; ++i)
 			{
-				if (i == 3)
+				if (i == 3 + tips)
 					continue;
 				// (one letter each, to pick the item from the keyboard)
 				const QString label = items.at(i)->text();
@@ -2205,6 +2320,25 @@ int main(int argc, char *argv[])
 					&& file != QLatin1String(menuText);
 			}
 			ok = ok && listed;
+			// macOS returns ordered UI preferences, including region tags
+			// from the user's region even when it differs from the language.
+			const auto selected = [](const QStringList &preferences) {
+				QTranslator translator;
+				return lm::loadUiTranslation(translator, preferences)
+					? translator.language() : QStringLiteral("en");
+			};
+			const QString en = QStringLiteral("en-US");
+			const QString zh = QStringLiteral("zh-Hans-US");
+			const QString de = QStringLiteral("de-US");
+			const QString unsupported = QStringLiteral("und");
+			const bool order = selected({ en, de }) == QStringLiteral("en")
+				&& selected({ unsupported, en, de }) == QStringLiteral("en")
+				&& selected({ unsupported, de, en }) == QStringLiteral("de_DE")
+				&& selected({ en, zh, de }) == QStringLiteral("en")
+				&& selected({ zh, en, de }) == QStringLiteral("zh_CN")
+				&& selected({ QStringLiteral("zh-Hant-TW"), en }) == QStringLiteral("en");
+			printf("UI language preference order: %s\n", order ? "ok" : "FAILED");
+			ok = ok && order;
 		}
 		printf("options dialog: %s\n", ok ? "ok" : "FAILED");
 		return ok ? 0 : 1;
@@ -3307,8 +3441,11 @@ int main(int argc, char *argv[])
 			// since 0.9.x, the one after a failed backup
 			// (IDS_BACKUP_FAILED_PROMPT), the question about files whose
 			// lines end otherwise (IDS_SUGGEST_IGNOREEOL) and the one before
-			// Copy All (IDS_CONFIRM_COPY_ALL_DIFFS)
-			check(rows.size() == lm::hideableMessages().size() && rows.size() == 8
+			// Copy All (IDS_CONFIRM_COPY_ALL_DIFFS); then the folder window's
+			// question before a patch (IDS_ONLYDIFFITEMS_CONFIRM), the
+			// report dialog's (IDS_REPORT_FILEOVERWRITE) and the patch
+			// dialog's three
+			check(rows.size() == lm::hideableMessages().size() && rows.size() == 13
 				&& same == 1 && !rows.at(same).second && saved
 				&& !lm::messageHidden(QStringLiteral("FilesSame"))
 				&& !dialog.messageBoxesForTest().at(same).second,
@@ -11806,7 +11943,7 @@ int main(int argc, char *argv[])
 			&& items.first().endsWith(QLatin1String("\t0"));
 		// the Help menu is handed to macOS, which tops it with its search
 		// field over every menu, whatever its title in the language in use
-		const QString helpTitle = MainWindow::tr("&Help").remove(QLatin1Char('&'));
+		const QString helpTitle = lm::plainLabel(MainWindow::tr("&Help"));
 		const QString helpMenu = lm::helpMenuTitleForTest();
 		printf("help menu macOS searches from: %s\n", qPrintable(helpMenu));
 		ok = ok && !helpTitle.isEmpty() && helpMenu == helpTitle;
@@ -11836,8 +11973,8 @@ int main(int argc, char *argv[])
 		{
 			// the two menus by their names in the language in use (the
 			// German overlay, "Überlagerung", starts like its "About")
-			const QString imageTitle = MainWindow::tr("&Image").remove(QLatin1Char('&'));
-			const QString overlayTitle = MainWindow::tr("&Overlay").remove(QLatin1Char('&'));
+			const QString imageTitle = lm::plainLabel(MainWindow::tr("&Image"));
+			const QString overlayTitle = lm::plainLabel(MainWindow::tr("&Overlay"));
 			const QStringList imageItems = lm::appMenuItemsForTest(imageTitle);
 			bool overlayHome = false;
 			for (const QString &item : imageItems)
@@ -19003,9 +19140,10 @@ int main(int argc, char *argv[])
 		// WinMerge's Shell Integration (PropShell, WinMergeContextMenu,
 		// CreateUserTasks, ShowCompareAsMenu): the page after Codepage with
 		// no Defaults button, its boxes only with the menu in place and each
-		// under the one before, what OK saves; the menu's states, items and
-		// commands and the arguments of a comparison; the icon menu's
-		// tasks; Clear all recent items; Compare As picked from a menu
+		// under the one before, what OK saves, the page off in a Flatpak
+		// sandbox; the menu's states, items and commands and the arguments
+		// of a comparison; the icon menu's tasks; Clear all recent items;
+		// Compare As picked from a menu
 		using lm::ShellCommand;
 		using lm::ShellMenuState;
 		using WindowType = lm::CommandLine::WindowType;
@@ -19018,6 +19156,9 @@ int main(int argc, char *argv[])
 		QTemporaryDir dir;
 		if (!dir.isValid())
 			return 2;
+		check(lm::plainLabel(QStringLiteral("比较(&C)...")) == QStringLiteral("比较...")
+				&& lm::plainLabel(QStringLiteral("&Copy && Paste")) == QStringLiteral("Copy & Paste"),
+			"plain menu labels omit mnemonics and keep literal ampersands");
 		// the desktop of the session the tests run in left out: the menu
 		// offered as on any desktop whose file manager has it
 		qunsetenv("XDG_CURRENT_DESKTOP");
@@ -19029,6 +19170,9 @@ int main(int argc, char *argv[])
 				registered = !unregister;
 				return true;
 			});
+		// the menu offered as outside a Flatpak, whatever the tests run in;
+		// the sandbox's page is checked on its own below
+		lm::setShellExtensionAvailableForTest(true);
 		QList<QList<lm::UserTask>> applied;
 		lm::setUserTasksApplier([&applied](const QList<lm::UserTask> &tasks) { applied.append(tasks); });
 		check(applied.size() == 1 && applied.first().isEmpty(),
@@ -19143,6 +19287,25 @@ int main(int argc, char *argv[])
 					&& !otherPage->findChild<QCheckBox *>(QStringLiteral("contextAdvanced"))->isChecked()
 					&& !otherPage->findChild<QCheckBox *>(QStringLiteral("contextCompareAs"))->isChecked(),
 				"Compare As with no advanced menu: shown unchecked");
+		}
+		// in a Flatpak sandbox, which reaches neither the file manager nor
+		// the launcher: a note says so, and of the page only Clear all
+		// recent items is on, even with a menu put in place from outside
+		{
+			lm::setShellExtensionAvailableForTest(false);
+			OptionsDialog dialog;
+			QWidget *page = dialog.pageForTest(OptionsDialog::ShellPage);
+			bool off = page->findChild<QLabel *>(QStringLiteral("shellUnavailable")) != nullptr;
+			for (const char *name : { "contextAdded", "contextAdvanced", "contextCompareAs",
+					"registerShell", "unregisterShell", "userTasks" })
+			{
+				const QWidget *control = page->findChild<QWidget *>(QLatin1String(name));
+				off = off && control != nullptr && !control->isEnabled();
+			}
+			const QPushButton *clear = page->findChild<QPushButton *>(QStringLiteral("clearAllRecentItems"));
+			check(registered && off && clear != nullptr && clear->isEnabled(),
+				"Flatpak: a note, the menu's boxes, buttons and tasks off");
+			lm::setShellExtensionAvailableForTest(true);
 		}
 		// Xfce's Thunar and MATE's Caja, which have no menu of LibreMerge's:
 		// the menu neither offered nor put in place there; macOS reads no
@@ -19716,6 +19879,7 @@ int main(int argc, char *argv[])
 #endif
 
 		lm::setShellExtensionForTest({}, {});
+		lm::setShellExtensionAvailableForTest(std::nullopt);
 		lm::setUserTasksApplier({});
 		return ok ? 0 : 1;
 	}
@@ -20008,6 +20172,19 @@ int main(int argc, char *argv[])
 		check(lm::importOptions(winmerge)
 				&& QSettings().value(languageKey).toString() == QStringLiteral("de"),
 			"and Portugal's Portuguese is not Brazil's");
+		write(winmerge, "[WinMerge]\nLocale/LanguageId=1028\n");
+		check(lm::importOptions(winmerge)
+				&& QSettings().value(languageKey).toString() == QStringLiteral("de"),
+			"Traditional Chinese does not select Simplified Chinese");
+		write(winmerge, "[WinMerge]\nLocale/LanguageId=2052\n");
+		check(lm::importOptions(winmerge)
+				&& QSettings().value(languageKey).toString() == QStringLiteral("zh_CN"),
+			"WinMerge's Simplified Chinese selects zh_CN");
+		const QString chinese = dir.filePath(QStringLiteral("zh_CN.ini"));
+		check(lm::exportOptions(chinese)
+				&& valueIn(chinese, QStringLiteral("WinMerge"), QStringLiteral("Locale/LanguageId"))
+					== QStringLiteral("2052"),
+			"Simplified Chinese exports WinMerge's LANGID");
 
 		// files that cannot be imported, or written
 		{
@@ -20043,6 +20220,1708 @@ int main(int argc, char *argv[])
 		lm::setOpenPathForTest({});
 		lm::setSaveAsPathForTest({});
 		lm::setMessageSinkForTest({});
+		return ok ? 0 : 1;
+	}
+
+	if (parser.isSet(selftestSandboxAccessOpt))
+	{
+		// the Mac App Store edition's way to the user's files in the App
+		// Sandbox (SandboxAccess.cpp), on a sandbox of the test's own: what
+		// was opened kept for later runs, what was not asked for through
+		// the open panel, the allowed folders of Options > System, a backup
+		// beside a file its folder was asked for. LibreMerge's own, WinMerge
+		// having no sandbox
+		bool ok = true;
+		const auto check = [&ok](bool condition, const char *what)
+		{
+			printf("%-66s %s\n", what, condition ? "ok" : "FAILED");
+			ok = ok && condition;
+		};
+		QTemporaryDir dir;
+		if (!dir.isValid())
+			return 2;
+		// as the sandbox names them, the links followed (/private/var)
+		const QString root = QFileInfo(dir.path()).canonicalFilePath();
+		const auto path = [&root](const QString &name) { return root + QLatin1Char('/') + name; };
+		const auto write = [](const QString &file) {
+			QDir().mkpath(QFileInfo(file).path());
+			QFile f(file);
+			if (!f.open(QIODevice::WriteOnly) || f.write("text\n") != 5)
+				std::exit(2);
+		};
+		for (const char *name : { "picked/a.txt", "picked/b.txt", "shut/c.txt", "shut/d.txt",
+				"other/e.txt", "elsewhere/f.txt", "moved/g.txt", "group/h.txt", "group/i.txt",
+				"backup/j.txt", "many/k.txt" })
+			write(path(QLatin1String(name)));
+
+		// outside the sandbox, nothing of it (a run in the real one, of the
+		// Mac App Store edition's bundle, goes on with the test's)
+		if (!lm::inAppSandbox())
+		{
+			check(lm::ensureAccess(nullptr, { path(QStringLiteral("shut/c.txt")) })
+					&& lm::allowedFolders().isEmpty() && lm::rememberedPathsForTest().isEmpty(),
+				"outside the App Sandbox: no question, nothing kept");
+			check(!lm::requestFolderAccess(nullptr, root, QString()) && !lm::askToAllowFolder(nullptr)
+					&& !lm::allowFolder(root),
+				"and no folder asked for nor allowed");
+			OptionsDialog dialog;
+			QWidget *page = dialog.pageForTest(OptionsDialog::SystemPage);
+			check(page->findChild<QGroupBox *>(QStringLiteral("allowedFoldersGroup")) == nullptr,
+				"no allowed folders in Options > System");
+		}
+
+		// the test's sandbox: what this run may read (picked in a dialog,
+		// dropped: reachable), the bookmarks started, the folders given in
+		// the panel, and the panel's answers
+		QSet<QString> reachable;
+		QSet<QString> fromBookmarks;
+		QSet<QString> fromPanel;
+		QStringList stopped;
+		QStringList answers;
+		QList<QPair<QString, QString>> asked; // the folder and the message
+		std::function<void(const QString &)> onAnswer;
+		const auto inside = [](const QSet<QString> &folders, const QString &file) {
+			for (const QString &folder : folders)
+				if (file == folder || file.startsWith(folder + QLatin1Char('/')))
+					return true;
+			return false;
+		};
+		lm::SandboxBackend backend;
+		backend.readable = [&](const QString &file) {
+			return reachable.contains(file) || inside(fromBookmarks, file) || inside(fromPanel, file);
+		};
+		backend.bookmark = [&](const QString &file) {
+			return backend.readable(file) ? QByteArray("bm:") + file.toUtf8() : QByteArray();
+		};
+		backend.start = [&](const QByteArray &bookmark, bool *stale) {
+			*stale = false;
+			const QString file = QString::fromUtf8(bookmark.mid(3));
+			if (!bookmark.startsWith("bm:") || !QFileInfo::exists(file))
+				return QString();
+			fromBookmarks.insert(file);
+			return file;
+		};
+		backend.stop = [&](const QString &file) {
+			fromBookmarks.remove(file);
+			stopped.append(file);
+		};
+		backend.askFolder = [&](QWidget *, const QString &folder, const QString &message) {
+			asked.append({ folder, message });
+			const QString answer = answers.isEmpty() ? QString() : answers.takeFirst();
+			if (!answer.isEmpty())
+			{
+				fromPanel.insert(answer);
+				if (onAnswer)
+					onAnswer(answer);
+			}
+			return answer;
+		};
+		// a new run: the same settings, none of the access
+		const auto newRun = [&]() {
+			reachable.clear();
+			fromBookmarks.clear();
+			fromPanel.clear();
+			stopped.clear();
+			asked.clear();
+			answers.clear();
+			lm::setSandboxForTest(backend);
+		};
+		newRun();
+		check(lm::inAppSandbox(), "in the test's sandbox");
+
+		// run 1: two files picked in a dialog
+		const QString a = path(QStringLiteral("picked/a.txt"));
+		const QString b = path(QStringLiteral("picked/b.txt"));
+		reachable = { a, b };
+		check(lm::ensureAccess(nullptr, { a, b }) && asked.isEmpty(),
+			"files picked open with no question");
+		check(lm::rememberedPathsForTest() == QStringList({ b, a }),
+			"and are kept, the most recent first");
+		check(lm::ensureAccess(nullptr, { a }) && lm::rememberedPathsForTest() == QStringList({ b, a }),
+			"one kept is not kept again");
+
+		// run 2: the bookmark gives it back, with no question
+		newRun();
+		check(lm::ensureAccess(nullptr, { a }) && asked.isEmpty() && fromBookmarks.contains(a),
+			"a later run opens it through its bookmark");
+		check(lm::resumeAccess(b) && fromBookmarks.contains(b), "resumeAccess starts one too");
+
+		// a file of the command line, the Finder's menu, a project: its
+		// folder asked for, the folder shown and the file named
+		const QString c = path(QStringLiteral("shut/c.txt"));
+		const QString shut = path(QStringLiteral("shut"));
+		answers = { shut };
+		check(lm::ensureAccess(nullptr, { c }) && asked.size() == 1, "a file not given is asked for");
+		check(!asked.isEmpty() && asked.first().first == shut
+				&& asked.first().second.contains(QDir::toNativeSeparators(c)),
+			"through its folder, the file named in the message");
+		check(lm::allowedFolders() == QStringList({ shut }), "the folder given is an allowed folder");
+		const QString d = path(QStringLiteral("shut/d.txt"));
+		asked.clear();
+		check(lm::ensureAccess(nullptr, { d }) && asked.isEmpty()
+				&& !lm::rememberedPathsForTest().contains(d),
+			"another file of it opens, kept through the folder");
+
+		// run 3: the allowed folders open from the start
+		newRun();
+		lm::startAllowedFolders();
+		check(fromBookmarks.contains(shut), "startAllowedFolders starts them");
+		check(lm::ensureAccess(nullptr, { d }) && asked.isEmpty(), "and a file in one opens");
+
+		// a folder: the panel at the folder itself
+		const QString other = path(QStringLiteral("other"));
+		answers = { other };
+		check(lm::ensureAccess(nullptr, { other }) && asked.size() == 1
+				&& asked.first().first == other,
+			"a folder not given is asked for at itself");
+
+		// Cancel: nothing opens, nothing more is asked
+		const QString f = path(QStringLiteral("elsewhere/f.txt"));
+		asked.clear();
+		answers = { QString() };
+		check(!lm::ensureAccess(nullptr, { f, c }) && asked.size() == 1,
+			"Cancel declines, the other paths not asked for");
+		// a folder picked that does not hold the file
+		QStringList errors;
+		lm::setMessageSinkForTest([&errors](const QString &text) { errors.append(text); });
+		asked.clear();
+		answers = { path(QStringLiteral("picked")) };
+		check(!lm::ensureAccess(nullptr, { f }) && errors.size() == 1
+				&& errors.first().contains(QDir::toNativeSeparators(f)),
+			"a folder that does not hold it: an error, declined");
+		lm::setMessageSinkForTest([](const QString &) {});
+		check(lm::ensureAccess(nullptr, { path(QStringLiteral("nowhere.txt")), QString() }),
+			"a path not there is for the comparison to report");
+
+		// a bookmark that leads nowhere now is dropped
+		const QString g = path(QStringLiteral("moved/g.txt"));
+		reachable.insert(g);
+		check(lm::ensureAccess(nullptr, { g }) && lm::rememberedPathsForTest().contains(g),
+			"a file kept");
+		QFile::remove(g);
+		newRun();
+		check(!lm::resumeAccess(g) && !lm::rememberedPathsForTest().contains(g),
+			"gone, its bookmark is dropped");
+
+		// the folders taken away, with what was kept under them
+		const QString h = path(QStringLiteral("group/h.txt"));
+		const QString i = path(QStringLiteral("group/i.txt"));
+		const QString group = path(QStringLiteral("group"));
+		reachable = { h };
+		answers = { group };
+		check(lm::ensureAccess(nullptr, { h, i }) && lm::rememberedPathsForTest().contains(h)
+				&& lm::allowedFolders().contains(group),
+			"a file kept and its folder allowed");
+		lm::forgetFolder(group);
+		check(!lm::allowedFolders().contains(group) && !lm::rememberedPathsForTest().contains(h),
+			"forgetFolder takes both away");
+		check(stopped.contains(group) && stopped.contains(h), "their access stopped");
+
+		// Clear all recent items: the kept files, not the allowed folders
+		reachable.insert(a);
+		lm::ensureAccess(nullptr, { a });
+		lm::clearAllRecentItems();
+		check(lm::rememberedPathsForTest().isEmpty() && lm::allowedFolders().contains(shut),
+			"Clear all recent items forgets the kept files only");
+
+		// at most 64 kept, the oldest going
+		for (int n = 0; n < 70; ++n)
+		{
+			const QString file = path(QStringLiteral("many/%1.txt").arg(n));
+			write(file);
+			reachable.insert(file);
+			lm::ensureAccess(nullptr, { file });
+		}
+		const QStringList many = lm::rememberedPathsForTest();
+		check(many.size() == 64 && many.first() == path(QStringLiteral("many/69.txt"))
+				&& !many.contains(path(QStringLiteral("many/5.txt"))),
+			"64 kept at most, the oldest dropped");
+		lm::forgetRememberedPaths();
+
+		// a backup beside a file its folder was not given for: asked for,
+		// then made (the folder shut for writing until the answer)
+		{
+			COptionsMgr *mgr = GetOptionsMgr();
+			mgr->Set(OPT_BACKUP_FILECMP, true);
+			mgr->Set(OPT_BACKUP_LOCATION, 0);
+			mgr->Set(OPT_BACKUP_ADD_BAK, true);
+			mgr->Set(OPT_BACKUP_ADD_TIME, false);
+			const QString backupDir = path(QStringLiteral("backup"));
+			const QString j = path(QStringLiteral("backup/j.txt"));
+			QFile::setPermissions(backupDir, QFile::ReadOwner | QFile::ExeOwner);
+			asked.clear();
+			answers = { backupDir };
+			onAnswer = [backupDir](const QString &) {
+				QFile::setPermissions(backupDir,
+					QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+			};
+			const bool made = lm::createBackup(nullptr, false, j);
+			onAnswer = nullptr;
+			check(made && QFileInfo::exists(j + QStringLiteral(".bak")),
+				"a backup beside the file: made once its folder is given");
+			check(asked.size() == 1 && asked.first().first == backupDir
+					&& asked.first().second.contains(QDir::toNativeSeparators(backupDir)),
+				"its folder asked for, named in the message");
+			asked.clear();
+			QFile::remove(j + QStringLiteral(".bak"));
+			check(lm::createBackup(nullptr, false, j) && asked.isEmpty(),
+				"a folder it may write in: no question");
+			QFile::setPermissions(backupDir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+			mgr->Set(OPT_BACKUP_FILECMP, false);
+		}
+
+		// Options > System: the allowed folders, added and taken away
+		{
+			OptionsDialog dialog;
+			QWidget *page = dialog.pageForTest(OptionsDialog::SystemPage);
+			auto *list = page->findChild<QListWidget *>(QStringLiteral("allowedFolders"));
+			auto *add = page->findChild<QPushButton *>(QStringLiteral("allowFolder"));
+			auto *remove = page->findChild<QPushButton *>(QStringLiteral("forgetFolder"));
+			check(page->findChild<QGroupBox *>(QStringLiteral("allowedFoldersGroup")) != nullptr
+					&& list != nullptr && add != nullptr && remove != nullptr,
+				"Options > System lists the allowed folders");
+			if (list != nullptr && add != nullptr && remove != nullptr)
+			{
+				const auto listed = [list]() {
+					QStringList folders;
+					for (int row = 0; row < list->count(); ++row)
+						folders.append(list->item(row)->data(Qt::UserRole).toString());
+					return folders;
+				};
+				check(listed() == lm::allowedFolders() && listed().contains(shut)
+						&& !remove->isEnabled(),
+					"the ones given, Remove off with none picked");
+				asked.clear();
+				answers = { group };
+				add->click();
+				check(listed() == lm::allowedFolders() && listed().contains(group)
+						&& asked.size() == 1,
+					"Add asks for one and lists it");
+				list->setCurrentRow(0);
+				const QString first = listed().value(0);
+				check(remove->isEnabled(), "Remove on with one picked");
+				remove->click();
+				check(listed() == lm::allowedFolders() && !listed().contains(first),
+					"Remove takes it away at once");
+			}
+		}
+
+#ifdef Q_OS_MACOS
+		// open's command line through LaunchServices, as the sandbox runs
+		// no open: another program left to run as it is
+		bool started = true;
+		check(!lm::openThroughLaunchServices({ QStringLiteral("/usr/local/bin/code"), a }, &started),
+			"a command other than open runs as it is");
+		check(lm::openThroughLaunchServices({ QStringLiteral("/usr/bin/open"), QStringLiteral("-a"),
+					QStringLiteral("/nowhere/Editor.app"), a }, &started) && !started,
+			"open -a an application not there: not started");
+
+		// macOS's own bookmarks, outside the sandbox: made, started, and
+		// following the file it was made for when it moved
+		lm::setSandboxForTest(std::nullopt);
+		const QString first = path(QStringLiteral("picked/a.txt"));
+		const QByteArray bookmark = lm::securityScopedBookmark(first);
+		check(!bookmark.isEmpty(), "macOS makes a security-scoped bookmark");
+		const QString renamed = path(QStringLiteral("picked/renamed.txt"));
+		QFile::rename(first, renamed);
+		bool stale = false;
+		check(QFileInfo(lm::startSecurityScopedAccess(bookmark, &stale)).canonicalFilePath() == renamed,
+			"and it leads to the file where it went");
+		lm::stopSecurityScopedAccess(renamed);
+		check(lm::startSecurityScopedAccess(QByteArray("not a bookmark"), &stale).isEmpty(),
+			"one that is not a bookmark leads nowhere");
+		check(lm::securityScopedBookmark(path(QStringLiteral("nowhere.txt"))).isEmpty(),
+			"no bookmark of a path not there");
+#endif
+		lm::setSandboxForTest(std::nullopt);
+		QSettings().remove(QStringLiteral("Sandbox"));
+		return ok ? 0 : 1;
+	}
+	if (parser.isSet(selftestTipJarOpt))
+	{
+		// the Mac App Store edition's tips (TipJar.cpp, TipJarDialog.cpp), on
+		// a store of the test's own: Help > Support LibreMerge and the About
+		// box's button there only, the prices in the tips' order, the ends
+		// of a purchase. LibreMerge's own, WinMerge taking no money
+		bool ok = true;
+		const auto check = [&ok](bool condition, const char *what)
+		{
+			printf("%-66s %s\n", what, condition ? "ok" : "FAILED");
+			ok = ok && condition;
+		};
+		const auto settle = []() {
+			for (int i = 0; i < 5; ++i)
+				QCoreApplication::processEvents();
+		};
+		const auto said = [](const char *text) {
+			return QCoreApplication::translate("TipJarDialog", text);
+		};
+
+		// outside the Mac App Store edition, none of it
+		if (!lm::tipsAvailable())
+		{
+			MainWindow window;
+			AboutDialog about;
+			check(window.findChild<QAction *>(QStringLiteral("helpSupport")) == nullptr
+					&& about.findChild<QPushButton *>(QStringLiteral("aboutSupport")) == nullptr,
+				"outside the Mac App Store edition: no tips in Help nor About");
+		}
+
+		const QStringList ids = lm::tipProductIds();
+		check(ids.size() == 4 && ids.at(0) == QLatin1String("org.libremerge.LibreMerge.tip.small")
+				&& ids.at(1).endsWith(QLatin1String(".tip.medium"))
+				&& ids.at(2).endsWith(QLatin1String(".tip.large"))
+				&& ids.at(3).endsWith(QLatin1String(".tip.huge")),
+			"four tips, smallest first, App Store Connect's product ids");
+
+		// the test's store: the tips it is given, answered later as the
+		// App Store's are
+		const QList<lm::Tip> allTips = { { ids.at(3), QStringLiteral("$19.99") },
+			{ QStringLiteral("org.libremerge.LibreMerge.other"), QStringLiteral("$1.00") },
+			{ ids.at(0), QStringLiteral("$1.99") }, { ids.at(2), QStringLiteral("$9.99") },
+			{ ids.at(1), QStringLiteral("$4.99") } };
+		QList<lm::Tip> stock = allTips;
+		QString loadError;
+		QStringList bought;
+		lm::TipOutcome outcome = lm::TipOutcome::Thanked;
+		QString outcomeMessage;
+		bool hold = false;
+		std::function<void(lm::TipOutcome, const QString &)> held;
+		lm::TipBackend backend;
+		backend.load = [&](std::function<void(const QList<lm::Tip> &, const QString &)> done) {
+			const QList<lm::Tip> tips = loadError.isEmpty() ? stock : QList<lm::Tip>();
+			const QString error = loadError;
+			QTimer::singleShot(0, [done, tips, error]() { done(tips, error); });
+		};
+		backend.purchase = [&](const QString &id,
+							   std::function<void(lm::TipOutcome, const QString &)> done) {
+			bought.append(id);
+			if (hold)
+			{
+				held = done;
+				return;
+			}
+			const lm::TipOutcome end = outcome;
+			const QString message = outcomeMessage;
+			QTimer::singleShot(0, [done, end, message]() { done(end, message); });
+		};
+		lm::setTipsForTest(backend);
+
+		{
+			MainWindow window;
+			const QAction *item = window.findChild<QAction *>(QStringLiteral("helpSupport"));
+			AboutDialog about;
+			check(lm::tipsAvailable() && item != nullptr
+					&& item->text() == MainWindow::tr("&Support LibreMerge...")
+					&& about.findChild<QPushButton *>(QStringLiteral("aboutSupport")) != nullptr,
+				"in the Mac App Store edition: Help > Support LibreMerge, About's button");
+		}
+
+		const char *const sizes[] = { "small", "medium", "large", "huge" };
+		const QString prices[] = { QStringLiteral("$1.99"), QStringLiteral("$4.99"),
+			QStringLiteral("$9.99"), QStringLiteral("$19.99") };
+		const auto button = [](TipJarDialog &dialog, const char *size) {
+			return dialog.findChild<QPushButton *>(QStringLiteral("tip_") + QLatin1String(size));
+		};
+		const auto tipsEnabled = [&](TipJarDialog &dialog, bool enabled) {
+			bool all = true;
+			for (const char *size : sizes)
+				all = all && button(dialog, size)->isEnabled() == enabled;
+			return all;
+		};
+		{
+			TipJarDialog dialog;
+			check(dialog.statusForTest() == said("Asking the App Store for the prices...")
+					&& tipsEnabled(dialog, false),
+				"while the App Store answers: no tip to pick");
+			settle();
+			bool shown = dialog.statusForTest().isEmpty() && tipsEnabled(dialog, true);
+			for (int i = 0; i < 4; ++i)
+				shown = shown && !button(dialog, sizes[i])->isHidden()
+					&& button(dialog, sizes[i])->text()
+						== TipJarDialog::tipName(ids.at(i)) + QLatin1Char('\n') + prices[i];
+			check(shown, "then each tip with its name and price, a tip unknown left out");
+			check(TipJarDialog::tipName(ids.at(0)) == said("Small Tip")
+					&& TipJarDialog::tipName(ids.at(3)) == said("Generous Tip"),
+				"the tips' names are LibreMerge's, in its language");
+
+			button(dialog, "small")->click();
+			check(dialog.statusForTest() == said("Waiting for the App Store...")
+					&& tipsEnabled(dialog, false) && bought == QStringList { ids.at(0) },
+				"a tip picked: bought from the App Store, the others waiting");
+			settle();
+			check(dialog.statusForTest() == said("Thank you for your tip!")
+					&& tipsEnabled(dialog, true),
+				"paid: thanked, the tips there for another");
+
+			outcome = lm::TipOutcome::Cancelled;
+			button(dialog, "medium")->click();
+			settle();
+			check(bought.last() == ids.at(1) && dialog.statusForTest().isEmpty()
+					&& tipsEnabled(dialog, true),
+				"cancelled: nothing said");
+
+			outcome = lm::TipOutcome::Pending;
+			button(dialog, "large")->click();
+			settle();
+			check(bought.last() == ids.at(2)
+					&& dialog.statusForTest()
+						== said("Your tip is waiting for approval, and goes through once it is approved."),
+				"waiting for approval (Ask to Buy): said so");
+
+			outcome = lm::TipOutcome::Failed;
+			outcomeMessage = QStringLiteral("no network");
+			button(dialog, "huge")->click();
+			settle();
+			const bool withMessage = bought.last() == ids.at(3)
+				&& dialog.statusForTest() == said("The tip did not go through: %1").arg(outcomeMessage);
+			outcomeMessage.clear();
+			button(dialog, "huge")->click();
+			settle();
+			check(withMessage && dialog.statusForTest() == said("The tip did not go through.")
+					&& tipsEnabled(dialog, true),
+				"failed: said so, with the App Store's reason when it gives one");
+
+			outcome = lm::TipOutcome::Cancelled;
+			button(dialog, "small")->click();
+			settle();
+			emit lm::TipEvents::instance()->tipFinished(ids.at(1));
+			check(dialog.statusForTest() == said("Thank you for your tip!"),
+				"a tip finished later (Ask to Buy approved): thanked");
+		}
+		{
+			loadError = QStringLiteral("offline");
+			TipJarDialog dialog;
+			settle();
+			QPushButton *retry = dialog.findChild<QPushButton *>(QStringLiteral("tipRetry"));
+			check(dialog.statusForTest() == said("The App Store could not be reached: %1").arg(loadError)
+					&& !retry->isHidden() && tipsEnabled(dialog, false),
+				"the App Store not reached: why, and Try Again");
+			loadError.clear();
+			retry->click();
+			settle();
+			check(retry->isHidden() && dialog.statusForTest().isEmpty() && tipsEnabled(dialog, true),
+				"Try Again asks again");
+		}
+		{
+			stock.clear();
+			TipJarDialog dialog;
+			settle();
+			QPushButton *retry = dialog.findChild<QPushButton *>(QStringLiteral("tipRetry"));
+			check(dialog.statusForTest() == said("The App Store has no tips for LibreMerge at the moment.")
+					&& !retry->isHidden(),
+				"no tips in the App Store: said so, and Try Again");
+			stock = { allTips.at(2), allTips.at(3) };
+			retry->click();
+			settle();
+			check(!button(dialog, "small")->isHidden() && !button(dialog, "large")->isHidden()
+					&& button(dialog, "medium")->isHidden() && button(dialog, "huge")->isHidden()
+					&& button(dialog, "small")->isEnabled() && button(dialog, "large")->isEnabled(),
+				"only the tips the App Store has");
+			stock = allTips;
+		}
+		{
+			lm::TipBackend noPayments = backend;
+			noPayments.canPay = false;
+			lm::setTipsForTest(noPayments);
+			TipJarDialog dialog;
+			settle();
+			check(dialog.statusForTest()
+						== said("Purchases are turned off on this Mac, in Screen Time's content "
+								"and privacy restrictions.")
+					&& tipsEnabled(dialog, false)
+					&& button(dialog, "small")->text().endsWith(prices[0]),
+				"purchases turned off on the Mac: the prices, no tip to pick");
+			lm::setTipsForTest(backend);
+		}
+		{
+			// the window closed before the App Store answers
+			auto *dialog = new TipJarDialog;
+			delete dialog;
+			settle();
+			hold = true;
+			dialog = new TipJarDialog;
+			settle();
+			button(*dialog, "small")->click();
+			delete dialog;
+			if (held)
+				held(lm::TipOutcome::Thanked, QString());
+			hold = false;
+			check(bool(held), "a window closed before the App Store answers: no answer there");
+		}
+		lm::setTipsForTest(std::nullopt);
+#ifdef Q_OS_MACOS
+		// the bridge to StoreKit (StoreTips.swift), out of the App Store:
+		// an answer of the App Store, whatever it is
+		{
+			QObject receiver;
+			bool answered = false;
+			QEventLoop loop;
+			lm::loadTips(&receiver, [&](const QList<lm::Tip> &, const QString &) {
+				answered = true;
+				loop.quit();
+			});
+			QTimer::singleShot(30000, &loop, &QEventLoop::quit);
+			if (!answered)
+				loop.exec();
+			check(answered, "StoreKit answers the C++ side (StoreTips.swift)");
+		}
+#endif
+		return ok ? 0 : 1;
+	}
+	if (parser.isSet(selftestPatchOpt))
+	{
+		// WinMerge's Tools > Generate Patch (CPatchTool, CPatchDlg,
+		// CWindowListCtrl, CDirView::OnToolsGeneratePatch): the patch
+		// written in each style, the pairs of two folders, the dialog's
+		// fields and checks, and the items of a folder comparison and of
+		// the open comparisons
+		bool ok = true;
+		const auto check = [&ok](bool condition, const char *what)
+		{
+			printf("%-66s %s\n", what, condition ? "ok" : "FAILED");
+			ok = ok && condition;
+		};
+		QTemporaryDir dir;
+		if (!dir.isValid())
+			return 2;
+		const auto write = [](const QString &path, const QByteArray &bytes) {
+			QDir().mkpath(QFileInfo(path).path());
+			QFile f(path);
+			if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || f.write(bytes) != bytes.size())
+				std::exit(2);
+		};
+		const auto read = [](const QString &path) {
+			QFile f(path);
+			return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray("<missing>");
+		};
+		const auto settle = []() {
+			for (int i = 0; i < 6; ++i)
+			{
+				QCoreApplication::processEvents();
+				QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+			}
+		};
+		QStringList messages;
+		lm::setMessageSinkForTest([&messages](const QString &text) { messages.append(text); });
+		QStringList questions;
+		bool answerYes = true;
+		lm::setQuestionSinkForTest([&questions, &answerYes](const QString &text, bool *) {
+			questions.append(text);
+			return answerYes;
+		});
+		COptionsMgr *mgr = GetOptionsMgr();
+		// the texts as the run's language has them
+		const auto dialogText = [](const char *text) {
+			return QCoreApplication::translate("PatchDialog", text);
+		};
+		const auto boxText = [](const char *text) {
+			return QCoreApplication::translate("MessageBoxes", text);
+		};
+
+		check(mgr->GetDefault<int>(OPT_PATCHCREATOR_PATCH_STYLE) == 0
+				&& mgr->GetDefault<int>(OPT_PATCHCREATOR_CONTEXT_LINES) == 0
+				&& !mgr->GetDefault<bool>(OPT_PATCHCREATOR_OPEN_TO_EDITOR)
+				&& !mgr->GetDefault<bool>(OPT_PATCHCREATOR_INCLUDE_CMD_LINE)
+				&& !mgr->GetDefault<bool>(OPT_PATCHCREATOR_COPY_TO_CLIPBOARD)
+				&& !mgr->GetDefault<bool>(OPT_PATCHCREATOR_APPEND_FILE),
+			"WinMerge's defaults: Normal, no context, every box off");
+		mgr->Set(OPT_PATCHCREATOR_PATCH_STYLE, 8);
+		check(mgr->GetInt(OPT_PATCHCREATOR_PATCH_STYLE) == 8,
+			"the HTML style (8) is kept: no 0..3 range resets it");
+		mgr->Reset(OPT_PATCHCREATOR_PATCH_STYLE);
+
+		// --- the patch file, in each style ---
+		const QString a = dir.filePath(QStringLiteral("left/x.txt"));
+		const QString b = dir.filePath(QStringLiteral("right/x.txt"));
+		write(a, "a\nb\nc\n");
+		write(b, "a\nB\nc\n");
+		const QString out = dir.filePath(QStringLiteral("out/p.diff"));
+		QDir().mkpath(QFileInfo(out).path());
+		lm::PatchSettings settings;
+		settings.resultFile = out;
+		lm::PatchFiles pair;
+		pair.lfile = a;
+		pair.rfile = b;
+		lm::PatchWriteResult result = lm::writePatchFile({ pair }, settings);
+		check(result.writeFileCount == 1 && !result.diffFailed && !result.patchFileFailed
+				&& !result.binaryFound && read(out) == "2c2\n< b\n---\n> B\n",
+			"Normal: diff's normal output");
+
+		settings.outputStyle = 2;
+		settings.contextLines = 1;
+		pair.pathLeft = QStringLiteral("a/x.txt");
+		pair.pathRight = QStringLiteral("b/x.txt");
+		lm::writePatchFile({ pair }, settings);
+		QByteArray patch = read(out);
+		check(patch.startsWith("--- a/x.txt\t") && patch.contains("\n+++ b/x.txt\t")
+				&& patch.endsWith("@@ -1,3 +1,3 @@\n a\n-b\n+B\n c\n"),
+			"Unified: the names the patch gives, one line of context");
+
+		settings.outputStyle = 1;
+		lm::writePatchFile({ pair }, settings);
+		patch = read(out);
+		check(patch.startsWith("*** a/x.txt\t") && patch.contains("\n--- b/x.txt\t")
+				&& patch.contains("***************\n*** 1,3 ****\n  a\n! b\n  c\n--- 1,3 ----\n  a\n! B\n  c\n"),
+			"Context: the names and the hunk");
+
+		settings.outputStyle = 2;
+		settings.contextLines = 3;
+		settings.includeCmdLine = true;
+		lm::writePatchFile({ pair }, settings);
+		check(read(out).startsWith("diff -U 3 a/x.txt b/x.txt\n--- a/x.txt\t"),
+			"Include command line: diff's switches and the names, first");
+		settings.includeCmdLine = false;
+
+		// the null device for a missing side, its time the epoch
+		lm::PatchFiles added;
+		added.rfile = b;
+		added.pathRight = QStringLiteral("b/x.txt");
+		lm::writePatchFile({ added }, settings);
+		patch = read(out);
+		const time_t epoch = 0;
+		check(patch.startsWith(QByteArray("--- /dev/null\t") + std::ctime(&epoch)) && patch.contains("\n+++ b/x.txt\t")
+				&& patch.endsWith("@@ -0,0 +1,3 @@\n+a\n+B\n+c\n"),
+			"a file on one side only: /dev/null on the other, at the epoch");
+		lm::PatchFiles typedNul;
+		typedNul.lfile = a;
+		typedNul.rfile = QStringLiteral("NUL");
+		lm::writePatchFile({ typedNul }, settings);
+		check(read(out).contains("\n+++ /dev/null\t"), "NUL typed, Windows' null device, is /dev/null");
+
+		// appended: the file kept, the patch after it
+		settings.outputStyle = 0;
+		lm::writePatchFile({ pair }, settings);
+		settings.appendFile = true;
+		lm::writePatchFile({ pair }, settings);
+		check(read(out) == "2c2\n< b\n---\n> B\n2c2\n< b\n---\n> B\n", "Append to existing file: one patch after the other");
+		settings.appendFile = false;
+
+		// binary files are left out, and only them
+		const QString binLeft = dir.filePath(QStringLiteral("left/bin.dat"));
+		const QString binRight = dir.filePath(QStringLiteral("right/bin.dat"));
+		write(binLeft, QByteArray("\x00\x01\x02 one", 7));
+		write(binRight, QByteArray("\x00\x01\x02 two", 7));
+		lm::PatchFiles binary;
+		binary.lfile = binLeft;
+		binary.rfile = binRight;
+		result = lm::writePatchFile({ binary, pair }, settings);
+		check(result.binaryFound && result.writeFileCount == 1 && read(out) == "2c2\n< b\n---\n> B\n",
+			"a binary pair left out, the text pair after it written");
+
+		// what cannot be written or compared
+		lm::PatchFiles folders;
+		folders.lfile = dir.filePath(QStringLiteral("left"));
+		folders.rfile = b;
+		result = lm::writePatchFile({ folders }, settings);
+		check(result.diffFailed && result.writeFileCount == 0, "a folder against a file: an error, no crash");
+		lm::PatchSettings unwritable = settings;
+		unwritable.resultFile = dir.filePath(QStringLiteral("out"));
+		result = lm::writePatchFile({ pair }, unwritable);
+		check(result.patchFileFailed, "a patch file that cannot be written: its error");
+
+		settings.outputStyle = 8;
+		lm::writePatchFile({ pair }, settings);
+		patch = read(out);
+		check(patch.contains("<title>LibreMerge File Compare Report</title>") && patch.contains("</html>")
+				&& patch.contains("a/x.txt"),
+			"HTML: LibreMerge's report, the files' names in it");
+		settings.outputStyle = 0;
+
+		// --- two folders walked, subfolders first, by name ---
+		const QString lroot = dir.filePath(QStringLiteral("walk/left"));
+		const QString rroot = dir.filePath(QStringLiteral("walk/right"));
+		write(lroot + QStringLiteral("/b.txt"), "1\n");
+		write(rroot + QStringLiteral("/B.txt"), "2\n");
+		write(lroot + QStringLiteral("/only-left.txt"), "l\n");
+		write(rroot + QStringLiteral("/a-right.txt"), "r\n");
+		write(lroot + QStringLiteral("/sub/in.txt"), "x\n");
+		write(rroot + QStringLiteral("/sub/in.txt"), "y\n");
+		write(rroot + QStringLiteral("/right-dir/deep.txt"), "d\n");
+		lm::PatchFiles walk;
+		walk.lfile = lroot;
+		walk.rfile = rroot;
+		lm::PatchFiles unchecked = pair;
+		unchecked.checked = false;
+		QList<lm::PatchFiles> work = lm::patchWorkList({ unchecked, walk });
+		QStringList names;
+		for (const lm::PatchFiles &item : work)
+			names.append(QFileInfo(item.lfile).fileName() + QLatin1Char('|') + QFileInfo(item.rfile).fileName());
+		printf("  %s\n", qPrintable(names.join(QStringLiteral(", "))));
+		check(names == QStringList{ QStringLiteral("|deep.txt"), QStringLiteral("in.txt|in.txt"),
+				QStringLiteral("|a-right.txt"), QStringLiteral("b.txt|B.txt"), QStringLiteral("only-left.txt|") },
+			"folders: subfolders first, files paired without regard to case");
+		check(work.size() == 5 && work.at(1).pathLeft == lroot + QStringLiteral("/sub/in.txt")
+				&& work.at(0).pathRight == rroot + QStringLiteral("/right-dir/deep.txt"),
+			"folders typed: the files named by their full paths");
+		walk.pathLeft = QStringLiteral("left");
+		walk.pathRight = QStringLiteral("right");
+		work = lm::patchWorkList({ walk });
+		check(work.size() == 5 && work.at(1).pathLeft == QStringLiteral("left/sub/in.txt")
+				&& work.at(1).pathRight == QStringLiteral("right/sub/in.txt"),
+			"folders of a comparison: the files named under them");
+
+		// --- the dialog ---
+		const auto noRowsChecked = [](PatchDialog &dialog) {
+			return dialog.listForTest()->checkedCount() == 0;
+		};
+		{
+			PatchDialog dialog;
+			lm::PatchFiles first = pair;
+			first.title = QStringLiteral("first");
+			lm::PatchFiles second;
+			second.lfile = binLeft;
+			second.rfile = binRight;
+			second.title = QStringLiteral("second");
+			second.checked = false;
+			dialog.addItem(first);
+			dialog.addItem(second);
+			dialog.initializeForTest();
+			WindowListWidget *list = dialog.listForTest();
+			check(list->count() == 2 && list->isRowChecked(0) && !list->isRowChecked(1)
+					&& dialog.file1Field()->currentText() == a && dialog.file2Field()->currentText() == b,
+				"one row checked: its files in File1 and File2");
+			check(dialog.resultField()->currentText().isEmpty()
+					&& dialog.styleField()->currentText() == dialogText("Normal")
+					&& !dialog.contextField()->isEnabled() && dialog.contextField()->count() == 5,
+				"opening: no result, Normal, the context off with 0 1 3 5 7");
+			list->item(1)->setCheckState(Qt::Checked);
+			settle();
+			const QString twoSelected = dialogText("[%1 files selected]").arg(2);
+			check(dialog.file1Field()->currentText() == twoSelected
+					&& dialog.file2Field()->currentText() == twoSelected,
+				"two rows checked: [2 files selected] in both");
+			list->selectAll();
+			list->item(0)->setCheckState(Qt::Unchecked);
+			settle();
+			check(noRowsChecked(dialog) && dialog.file1Field()->currentText().isEmpty(),
+				"a selected row's box goes for the whole selection");
+			list->clearSelection();
+			list->item(1)->setCheckState(Qt::Checked);
+			settle();
+			check(list->isRowChecked(1) && !list->isRowChecked(0)
+					&& dialog.file1Field()->currentText() == binLeft,
+				"an unselected row's box goes for that row only");
+			dialog.typeFileForTest(1, a);
+			check(noRowsChecked(dialog) && dialog.file1Field()->currentText() == a
+					&& dialog.file2Field()->currentText().isEmpty(),
+				"typing a file: every row cleared, the other field emptied");
+			dialog.file2Field()->setEditText(b);
+			dialog.swapForTest();
+			check(dialog.file1Field()->currentText() == b && dialog.file2Field()->currentText() == a
+					&& dialog.items().at(0).lfile == b && dialog.items().at(0).pathLeft == QStringLiteral("b/x.txt"),
+				"Swap: the fields and every pair's sides");
+			dialog.styleField()->setCurrentIndex(2);
+			emit dialog.styleField()->activated(2);
+			check(dialog.contextField()->isEnabled() && dialog.contextField()->currentText() == QStringLiteral("3"),
+				"a style with context: the field on, 3 lines");
+			dialog.styleField()->setCurrentIndex(0);
+			emit dialog.styleField()->activated(0);
+			check(!dialog.contextField()->isEnabled() && dialog.contextField()->currentText() == QStringLiteral("0"),
+				"Normal: no context, the field off");
+		}
+		{
+			// the typed pair, a result in the temp folder, the options kept
+			PatchDialog dialog;
+			dialog.initializeForTest();
+			dialog.file1Field()->setEditText(a);
+			dialog.file2Field()->setEditText(b);
+			dialog.styleField()->setCurrentIndex(2);
+			emit dialog.styleField()->activated(2);
+			dialog.contextField()->setEditText(QStringLiteral("5 lines"));
+			dialog.findChild<QCheckBox *>(QStringLiteral("patchIncludeCmdLine"))->setChecked(true);
+			dialog.accept();
+			const lm::PatchSettings chosen = dialog.settings();
+			check(dialog.result() == QDialog::Accepted && dialog.itemCount() == 1
+					&& dialog.items().at(0).lfile == a && dialog.items().at(0).rfile == b,
+				"no row checked: the typed pair");
+			check(chosen.outputStyle == 2 && chosen.contextLines == 5 && chosen.includeCmdLine
+					&& QFileInfo(chosen.resultFile).fileName().startsWith(QStringLiteral("pat"))
+					&& chosen.resultFile.endsWith(QStringLiteral(".diff"))
+					&& chosen.resultFile.startsWith(lm::tempPath()),
+				"no result: pat*.diff in the run's temp folder; 5 lines read");
+			check(mgr->GetInt(OPT_PATCHCREATOR_PATCH_STYLE) == 2 && mgr->GetInt(OPT_PATCHCREATOR_CONTEXT_LINES) == 5
+					&& mgr->GetBool(OPT_PATCHCREATOR_INCLUDE_CMD_LINE),
+				"OK saves the options");
+			check(lm::fileFilterHistory(QStringLiteral("Files/DiffFile1")).value(0) == a
+					&& lm::fileFilterHistory(QStringLiteral("Files/DiffFile2")).value(0) == b
+					&& lm::fileFilterHistory(QStringLiteral("Files/DiffFileResult")).value(0) == chosen.resultFile
+					&& lm::fileFilterHistory(QStringLiteral("PatchCreator/DiffContext")).value(0) == QStringLiteral("5 lines"),
+				"OK keeps the fields' histories");
+		}
+		{
+			// opening again: the options, a style or context out of range
+			PatchDialog dialog;
+			dialog.initializeForTest();
+			check(dialog.styleField()->currentText() == dialogText("Unified")
+					&& dialog.contextField()->currentText() == QStringLiteral("5 lines")
+					&& dialog.contextField()->isEnabled() && dialog.resultField()->currentText().isEmpty()
+					&& dialog.file1Field()->currentText().isEmpty(),
+				"reopened: Unified and 5, the result field empty");
+			dialog.defaultsForTest();
+			check(dialog.styleField()->currentText() == dialogText("Normal")
+					&& dialog.contextField()->currentText() == QStringLiteral("0")
+					&& !dialog.findChild<QCheckBox *>(QStringLiteral("patchIncludeCmdLine"))->isChecked(),
+				"Defaults: Normal, 0, the boxes off");
+		}
+		mgr->SaveOption(OPT_PATCHCREATOR_PATCH_STYLE, 5);
+		mgr->SaveOption(OPT_PATCHCREATOR_CONTEXT_LINES, 60);
+		{
+			PatchDialog dialog;
+			dialog.initializeForTest();
+			check(dialog.styleField()->currentText() == dialogText("Normal")
+					&& dialog.contextField()->currentText() == QStringLiteral("0"),
+				"a saved style or context out of range: Normal, 0");
+			// a relative result is refused, the typed pair not added
+			messages.clear();
+			dialog.file1Field()->setEditText(a);
+			dialog.file2Field()->setEditText(b);
+			dialog.resultField()->setEditText(QStringLiteral("relative.diff"));
+			dialog.accept();
+			check(dialog.result() != QDialog::Accepted && dialog.itemCount() == 0
+					&& messages == QStringList{ dialogText("Output path is not absolute: %1").arg(QStringLiteral("relative.diff")) },
+				"a relative result: its error, the dialog stays");
+			// an existing file: asked, No stays
+			questions.clear();
+			answerYes = false;
+			dialog.resultField()->setEditText(out);
+			dialog.accept();
+			check(dialog.result() != QDialog::Accepted && questions == QStringList{
+					boxText("Patch file already exists. Overwrite?") },
+				"an existing file: asked, No keeps the dialog");
+			dialog.contextField()->setEditText(QStringLiteral("99"));
+			dialog.findChild<QCheckBox *>(QStringLiteral("patchAppend"))->setChecked(true);
+			questions.clear();
+			dialog.accept();
+			check(dialog.result() == QDialog::Accepted && questions.isEmpty()
+					&& dialog.settings().contextLines == 0 && dialog.itemCount() == 1,
+				"appended: not asked; a context past 50 is none");
+			answerYes = true;
+		}
+
+		// --- the whole of it: dialog, patch, message, clipboard ---
+		std::function<void(PatchDialog *)> fill;
+		QList<lm::PatchFiles> offered;
+		lm::setPatchDialogForTest([&fill, &offered](PatchDialog *dialog) {
+			dialog->initializeForTest();
+			offered = dialog->items();
+			if (!fill)
+				return false;
+			fill(dialog);
+			dialog->accept();
+			return dialog->result() == QDialog::Accepted;
+		});
+		mgr->Reset(OPT_PATCHCREATOR_PATCH_STYLE);
+		mgr->Reset(OPT_PATCHCREATOR_CONTEXT_LINES);
+		mgr->Reset(OPT_PATCHCREATOR_APPEND_FILE);
+		mgr->Reset(OPT_PATCHCREATOR_INCLUDE_CMD_LINE);
+		const QString made = dir.filePath(QStringLiteral("made/new.patch"));
+		fill = [&made](PatchDialog *dialog) {
+			dialog->resultField()->setEditText(made);
+			dialog->findChild<QCheckBox *>(QStringLiteral("patchCopyToClipboard"))->setChecked(true);
+		};
+		messages.clear();
+		check(lm::createPatch(nullptr, { pair }) && read(made) == "2c2\n< b\n---\n> B\n"
+				&& messages == QStringList{ boxText("Patch file written.") + QLatin1Char('\n') + made },
+			"Generate: the folder made, the patch, its message");
+		const QMimeData *copied = QApplication::clipboard()->mimeData();
+		check(copied != nullptr && copied->text() == QStringLiteral("2c2\n< b\n---\n> B\n")
+				&& copied->urls() == QList<QUrl>{ QUrl::fromLocalFile(made) },
+			"Copy to clipboard: the patch's text and its file");
+		messages.clear();
+		fill = [&made](PatchDialog *dialog) { dialog->resultField()->setEditText(made); };
+		check(!lm::createPatch(nullptr, { binary })
+				&& messages == QStringList{ boxText("Cannot create patch from binary files.") },
+			"only binary files: that message, no other");
+		messages.clear();
+		fill = [&a](PatchDialog *dialog) { dialog->resultField()->setEditText(a); };
+		write(a, "a\nb\nc\n");
+		check(!lm::createPatch(nullptr, { pair }) && messages.size() == 1
+				&& messages.at(0) == QCoreApplication::translate("PatchTool",
+					"The patch file cannot be one of the compared files:\n%1").arg(QDir::toNativeSeparators(a))
+				&& read(a) == "a\nb\nc\n",
+			"the patch on one of its files: refused, the file kept");
+		fill = nullptr;
+
+		// --- a folder comparison's selection ---
+		{
+			const QString left = dir.filePath(QStringLiteral("cmp/left"));
+			const QString right = dir.filePath(QStringLiteral("cmp/right"));
+			write(left + QStringLiteral("/same.txt"), "same\n");
+			write(right + QStringLiteral("/same.txt"), "same\n");
+			write(left + QStringLiteral("/diff.txt"), "one\n");
+			write(right + QStringLiteral("/diff.txt"), "two\n");
+			write(left + QStringLiteral("/only-left.txt"), "l\n");
+			write(left + QStringLiteral("/sub/in.txt"), "x\n");
+			write(right + QStringLiteral("/sub/in.txt"), "y\n");
+			write(left + QStringLiteral("/sub/same-in.txt"), "s\n");
+			write(right + QStringLiteral("/sub/same-in.txt"), "s\n");
+			FolderCompareView view;
+			view.start(QStringList{ left, right });
+			for (int i = 0; i < 400 && view.isComparingForTest(); ++i)
+			{
+				QThread::msleep(25);
+				QCoreApplication::processEvents();
+			}
+			const auto titles = [](const QList<lm::PatchFiles> &items) {
+				QStringList list;
+				for (const lm::PatchFiles &item : items)
+					list.append(item.title);
+				return list;
+			};
+			view.selectRowsForTest({ QStringLiteral("diff.txt"), QStringLiteral("only-left.txt") });
+			check(!view.selectionHasIdenticalOrSkipped(), "differences only: nothing to ask");
+			QList<lm::PatchFiles> items = view.patchItems(true);
+			check(titles(items) == QStringList{ QStringLiteral("diff.txt"), QStringLiteral("only-left.txt") }
+					&& items.at(0).lfile == left + QStringLiteral("/diff.txt")
+					&& items.at(0).pathRight == QStringLiteral("diff.txt")
+					&& items.at(1).rfile.isEmpty() && items.at(1).pathRight.isEmpty()
+					&& items.at(0).diffStatus == static_cast<int>(lm::DiffImage::TextDiff),
+				"the selected files, named under the compared folders");
+			view.selectRowsForTest({ QStringLiteral("same.txt"), QStringLiteral("sub") });
+			check(view.selectionHasIdenticalOrSkipped(), "an identical file selected: the question is due");
+			check(titles(view.patchItems(true)) == QStringList{ QStringLiteral("sub/in.txt") }
+					&& titles(view.patchItems(false)) == QStringList{ QStringLiteral("same.txt"),
+						QStringLiteral("sub/in.txt"), QStringLiteral("sub/same-in.txt") },
+				"a folder by its files; the identical ones only if asked");
+			questions.clear();
+			answerYes = false;
+			offered.clear();
+			view.generatePatch();
+			check(questions.size() == 1 && questions.at(0) == boxText(
+					"Some selected items are identical or skipped.\nProcess only items with differences?")
+					&& offered.size() == 3,
+				"Generate Patch: asked, No takes every file");
+			answerYes = true;
+		}
+
+		// --- the open comparisons ---
+		{
+			const QString c = dir.filePath(QStringLiteral("left/y.txt"));
+			const QString d = dir.filePath(QStringLiteral("right/y.txt"));
+			write(c, "same\n");
+			write(d, "same\n");
+			write(a, "a\nb\nc\n");
+			MainWindow window;
+			auto *generate = window.findChild<QAction *>(QStringLiteral("toolsGeneratePatch"));
+			offered.clear();
+			bool called = false;
+			lm::setPatchDialogForTest([&offered, &called](PatchDialog *dialog) {
+				called = true;
+				dialog->initializeForTest();
+				offered = dialog->items();
+				return false;
+			});
+			if (generate != nullptr)
+				generate->trigger();
+			check(generate != nullptr && generate->isEnabled() && called && offered.isEmpty(),
+				"Tools > Generate Patch with nothing open: an empty list");
+			window.openFileComparison(a, b);
+			settle();
+			window.openFileComparison(c, d);
+			settle();
+			called = false;
+			generate->trigger();
+			check(called && offered.size() == 2 && offered.at(0).lfile == a && offered.at(0).rfile == b
+					&& !offered.at(0).checked && offered.at(1).checked
+					&& offered.at(0).diffStatus == static_cast<int>(lm::DiffImage::TextDiff)
+					&& offered.at(1).diffStatus == static_cast<int>(lm::DiffImage::TextSame),
+				"every comparison in the list, the one in front checked");
+			auto views = window.findChildren<FileCompareView *>();
+			if (views.isEmpty())
+				return 2;
+			views.first()->typeAtForTest(0, 0, QStringLiteral("x"));
+			settle();
+			called = false;
+			messages.clear();
+			generate->trigger();
+			check(!called && messages == QStringList{ MainWindow::tr(
+					"Save all files first.\n\nCreating a patch requires no unsaved changes.") },
+				"an unsaved comparison: save first, no dialog");
+		}
+		lm::setPatchDialogForTest(nullptr);
+
+		// Clear all recent items empties the dialog's histories
+		lm::clearAllRecentItems();
+		bool emptied = true;
+		for (const QString &key : lm::patchHistoryKeys())
+			emptied = emptied && lm::fileFilterHistory(key).isEmpty();
+		check(emptied, "Clear all recent items empties the patch dialog's histories");
+
+		lm::setMessageSinkForTest(nullptr);
+		lm::setQuestionSinkForTest(nullptr);
+		return ok ? 0 : 1;
+	}
+
+	if (parser.isSet(selftestFileReportOpt))
+	{
+		// WinMerge's file compare report (CFileCmpReport, FileCmpReportDlg,
+		// CMainFrame::OnToolsGenerateReport, GetHTMLLine and the views'
+		// GenerateReport), -or of a file comparison and the folder report's
+		// "Include file compare report"
+		bool ok = true;
+		const auto check = [&ok](bool condition, const char *what)
+		{
+			printf("%-66s %s\n", what, condition ? "ok" : "FAILED");
+			ok = ok && condition;
+		};
+		QTemporaryDir dir;
+		if (!dir.isValid())
+			return 2;
+		const auto write = [](const QString &path, const QByteArray &bytes) {
+			QDir().mkpath(QFileInfo(path).path());
+			QFile f(path);
+			if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || f.write(bytes) != bytes.size())
+				std::exit(2);
+		};
+		const auto read = [](const QString &path) {
+			QFile f(path);
+			return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QStringLiteral("<missing>");
+		};
+		QStringList messages;
+		lm::setMessageSinkForTest([&messages](const QString &text) { messages.append(text); });
+		namespace R = lm::report;
+		const lm::DiffColors &C = lm::diffColors();
+		const auto hex = [](const QColor &c) {
+			return QString::asprintf("#%02x%02x%02x", c.red(), c.green(), c.blue());
+		};
+
+		// --- CCrystalTextView's pieces ---
+		check(R::columnName(0) == QStringLiteral("A") && R::columnName(25) == QStringLiteral("Z")
+				&& R::columnName(26) == QStringLiteral("AA") && R::columnName(675) == QStringLiteral("YZ")
+				&& R::columnName(676) == QStringLiteral("A@A"),
+			"column names: A..Z, AA..ZZ, and upstream's A@A at 676");
+		{
+			bool space = false;
+			int count = 0;
+			const QString escaped = R::escapeHtml(QStringLiteral(" a  b&<>\"'·c"), &space, &count);
+			bool space2 = false;
+			int count2 = 0;
+			const QString long40 = R::escapeHtml(QString(45, QLatin1Char('x')), &space2, &count2);
+			check(escaped == QStringLiteral("&nbsp;a &nbsp;b&amp;&lt;&gt;\"'·<wbr>c")
+					&& long40 == QString(39, QLatin1Char('x')) + QStringLiteral("<wbr>") + QString(6, QLatin1Char('x')),
+				"EscapeHTML: spaces, & < >, the glyphs' and every 39th <wbr>");
+		}
+		check(R::intermediateColor(QColor(0, 0, 0), QColor(255, 255, 255), 0.333f) == QColor(171, 171, 171)
+				&& R::intermediateColor(QColor(255, 0, 0), QColor(0, 0, 255), 0.333f) == QColor(84, 0, 171),
+			"GetIntermediateColor, truncated toward zero");
+		{
+			const R::TextBlocks parsed{ { 0, 3, 2 }, { 4, 7, 2 } };
+			const R::TextBlocks words{ { 0, 0, 0 }, { 2, R::kApplyForce | 17, R::kApplyForce | 16 }, { 6, 0, 0 } };
+			const R::TextBlocks merged = R::mergeTextBlocks(parsed, words);
+			const auto same = [](const R::TextBlock &b, int pos, int color, int bg) {
+				return b.pos == pos && b.color == color && b.bgColor == bg;
+			};
+			// the block at 4 takes the word difference's colors and goes
+			// as the one before it has them
+			check(merged.size() == 3 && same(merged[0], 0, 3, 2)
+					&& same(merged[1], 2, R::kApplyForce | 17, R::kApplyForce | 16)
+					&& same(merged[2], 6, 7, 2),
+				"MergeTextBlocks: a word difference over the syntax's blocks");
+		}
+		check(R::htmlAttribute(3, 2, QColor(), QColor()) == QStringLiteral("class=\"sf3b2\"")
+				&& R::htmlAttribute(R::kApplyForce | 17, R::kApplyForce | 16, Qt::black, Qt::yellow)
+					== QStringLiteral("class=\"sf17b16\"")
+				&& R::htmlAttribute(3 | R::kIntermediateColor, 2, QColor(), QColor()) == QStringLiteral("class=\"sf3b2i\"")
+				&& R::htmlAttribute(3, 2, QColor(1, 2, 3), QColor(4, 5, 6))
+					== QStringLiteral("style=\"color: #010203; background-color: #040506; \""),
+			"GetHTMLAttribute: classes, forced or plain; a line's own colors");
+		{
+			const QString styles = R::htmlStyles();
+			check(styles.count(QStringLiteral(" {color: ")) == 156
+					&& styles.contains(QStringLiteral(".sf17b16 {color: "))
+					&& styles.contains(QStringLiteral(".sf3b2i {color: "))
+					&& styles.contains(QStringLiteral(".ln {text-align: right; word-break: normal; ")),
+				"GetHTMLStyles: 156 rules, the numbers' and the columns'");
+		}
+		{
+			R::HtmlLine line;
+			line.chars = QStringLiteral("same");
+			line.length = line.textLength = 4;
+			line.blocks = { { 0, 3, 2 } };
+			const QString common = R::htmlLine(line, QStringLiteral("td"));
+			R::HtmlLine filler;
+			filler.text = QColor(0, 0, 0);
+			filler.background = QColor(0xc0, 0xc0, 0xc0);
+			filler.blocks = { { 0, 3, 2 } };
+			const QString ghost = R::htmlLine(filler, QStringLiteral("td"));
+			R::HtmlLine word;
+			word.chars = QStringLiteral("old");
+			word.length = word.textLength = 3;
+			word.text = QColor(0, 0, 0);
+			word.background = QColor(0xef, 0xcb, 0x05);
+			word.blocks = { { 0, 3, 2 }, { 0, R::kApplyForce | 17, R::kApplyForce | 16 }, { 3, 3, 2 } };
+			const QString different = R::htmlLine(word, QStringLiteral("td"));
+			check(common == QStringLiteral("<td class=\"sf3b2\"><code><span class=\"sf3b2\">same</span></code></td>")
+					&& ghost == QStringLiteral("<td style=\"color: #000000; background-color: #c0c0c0; \"><code>&nbsp;</code></td>")
+					&& different == QStringLiteral("<td style=\"color: #000000; background-color: #efcb05; \"><code><span class=\"sf17b16\">old</span>&nbsp;</code></td>"),
+				"GetHTMLLine: the spec's three examples, byte for byte");
+			R::HtmlLine tabs;
+			tabs.chars = QStringLiteral("a\tb\x1b");
+			tabs.length = tabs.textLength = 4;
+			tabs.tabSize = 4;
+			tabs.blocks = { { 0, 3, 2 } };
+			R::HtmlLine shown = tabs;
+			shown.viewTabs = true;
+			shown.viewEols = true;
+			shown.chars += QLatin1Char('\n');
+			shown.length = 5;
+			shown.eolGlyph = QString(QChar(0xB6));
+			shown.blocks = R::mergeTextBlocks(shown.blocks, R::whitespaceTextBlocks(shown.chars, 4));
+			check(R::htmlLine(tabs, QStringLiteral("td")).contains(QStringLiteral(">a &nbsp; b\t1B</span>"))
+					&& R::htmlLine(shown, QStringLiteral("td")).contains(QStringLiteral("<span class=\"sf3b2i\">»<wbr> &nbsp; </span>"))
+					&& R::htmlLine(shown, QStringLiteral("td")).contains(QStringLiteral("<span class=\"sf3b2i\">¶</span>")),
+				"tabs to their stop (from each block's start), control chars, glyphs");
+			R::HtmlLine cells;
+			cells.table = true;
+			cells.chars = QStringLiteral("a,\"b,c\"");
+			cells.length = cells.textLength = 7;
+			cells.delimiter = QLatin1Char(',');
+			cells.quote = QLatin1Char('"');
+			cells.columnCount = 2;
+			cells.columnCountMax = 4;
+			cells.blocks = { { 0, 3, 2 } };
+			check(R::htmlLine(cells, QStringLiteral("td")) == QStringLiteral(
+					"<td class=\"sf3b2\"><code><span class=\"sf3b2\">a,</span></code></td>"
+					"<td colspan=\"3\" class=\"sf3b2\"><code><span class=\"sf3b2\">\"b,c\"</span></code></td>"),
+				"the table's cells: raw text, quotes kept, the last one spanning");
+		}
+
+		// --- the comparisons' reports ---
+		const QString l = dir.filePath(QStringLiteral("left.txt"));
+		const QString r = dir.filePath(QStringLiteral("right.txt"));
+		write(l, "same\nold & <x>\nend\n");
+		write(r, "same\nnew & <x>\nadded\nend\n");
+		FileCompareView text;
+		QString error;
+		if (!text.compare(QStringList{ l, r }, &error))
+			return 2;
+		const QString one = dir.filePath(QStringLiteral("one.html"));
+		const lm::FileReportOptions options = lm::fileReportOptions();
+		check(lm::writeFileReport({ &text }, one, options, &error), "a text comparison's report written");
+		const QString page = read(one);
+		check(page.startsWith(QStringLiteral("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"UTF-8\">\n<title>LibreMerge File Compare Report</title>\n"))
+				&& page.endsWith(QStringLiteral("</tbody>\n</table>\n</body>\n</html>\n"))
+				&& !page.contains(QLatin1Char('\r')) && !page.contains(QStringLiteral("toc")),
+			"one comparison: LibreMerge's title, no contents, LF, the footer");
+		check(page.contains(QStringLiteral("<table class=\"cmp-table-text cmp-table-full cmp-table-2\">\n<colgroup>\n<col style=\"width: 1.2em;\" />\n<col style=\"width: calc(100% / 2 - 1.2em);\" />\n"))
+				&& page.contains(QStringLiteral("<th colspan=\"2\" class=\"title title-left\">")
+					+ QDir::toNativeSeparators(l).toHtmlEscaped() + QStringLiteral("</th>\n")),
+			"the text table: its columns, each pane's title");
+		check(page.contains(QStringLiteral("<td class=\"ln\">1</td><td class=\"sf3b2\"><code><span class=\"sf3b2\">same</span></code></td>\n"))
+				&& page.contains(QStringLiteral("<td class=\"ln\"><a id=\"d1_1\" href=\"#d1_1\">2</a></td>"))
+				&& page.contains(QStringLiteral(">&nbsp;&amp; &lt;x&gt;</span>"))
+				&& page.contains(QStringLiteral("<td class=\"ln\"></td><td style=\"color: ") + hex(C.diffText)
+					+ QStringLiteral("; background-color: ")),
+			"lines: common in classes, an anchor on the difference, a filler");
+		check(page.count(QStringLiteral("class=\"sf3b2\"")) > 0 && page.count(QStringLiteral(".sf3b2 {")) == 1
+				&& !page.contains(QStringLiteral("data-group")),
+			"the styles once; no scroll script without a table or an image");
+
+		// a table, a binary and an image with it: contents and sections
+		const QString lc = dir.filePath(QStringLiteral("a.csv"));
+		const QString rc = dir.filePath(QStringLiteral("b.csv"));
+		write(lc, "k,v\nx,1\n");
+		write(rc, "k,v\nx,2\ny,3,4\n");
+		TableCompareView table;
+		const bool tableOpen = table.compare(QStringList{ lc, rc }, &error);
+		const QString lb = dir.filePath(QStringLiteral("a.bin"));
+		const QString rb = dir.filePath(QStringLiteral("b.bin"));
+		write(lb, QByteArray("\x00\x01\x02", 3));
+		write(rb, QByteArray("\x00\x01\x03", 3));
+		HexCompareView binary;
+		const bool binaryOpen = binary.compare(QStringList{ lb, rb }, &error);
+		const auto png = [](bool red) {
+			QImage image(8, 6, QImage::Format_RGB32);
+			image.fill(Qt::white);
+			if (red)
+				image.setPixel(2, 2, qRgb(255, 0, 0));
+			QByteArray bytes;
+			QBuffer buffer(&bytes);
+			buffer.open(QIODevice::WriteOnly);
+			image.save(&buffer, "PNG");
+			return bytes;
+		};
+		const QString li = dir.filePath(QStringLiteral("a.png"));
+		const QString ri = dir.filePath(QStringLiteral("b.png"));
+		write(li, png(false));
+		write(ri, png(true));
+		ImageCompareView image;
+		const bool imageOpen = image.compare(QStringList{ li, ri }, &error);
+		check(tableOpen && binaryOpen && imageOpen, "a table, a binary and an image comparison open");
+		const QString four = dir.filePath(QStringLiteral("four #1.html"));
+		check(lm::writeFileReport({ &text, &table, &binary, &image }, four, options, &error),
+			"four comparisons in one report");
+		const QString all = read(four);
+		check(all.contains(QStringLiteral("<nav id=\"toc\">\n<ol id=\"toc-list\"></ol>\n</nav>\n"))
+				&& all.contains(QStringLiteral("<section id=\"doc0\" class=\"report-section\">\n<table class=\"cmp-table-text"))
+				&& all.contains(QStringLiteral("<section id=\"doc2\" class=\"report-section\">\n</section>\n"))
+				&& all.contains(QStringLiteral("const syncing = new WeakSet();")),
+			"contents, a section each, the binary's empty, the scroll script");
+		check(all.contains(QStringLiteral("<div class=\"cmp-grid cmp-grid-2\">\n<div class=\"title title-left\">"))
+				&& all.contains(QStringLiteral("<tr class=\"cmp-table-header\"><th class=\"cn\"></th><th class=\"cn\">A</th><th class=\"cn\">B</th></tr>"))
+				&& all.contains(QStringLiteral("<th class=\"cn\">C</th></tr>"))
+				&& all.contains(QStringLiteral("<div data-group=\"2\" class=\"cmp-scroll\">")),
+			"the table: titles, letters for the columns of each side");
+		check(all.contains(QStringLiteral("<img src=\"four %231.files/4_1_1.png\" alt=\"four #1.files/4_1_1.png\">"))
+				&& QFileInfo::exists(dir.filePath(QStringLiteral("four #1.files/4_1_1.png")))
+				&& QFileInfo::exists(dir.filePath(QStringLiteral("four #1.files/4_2_1.png"))),
+			"the image: its difference pictures in <report>.files, linked");
+		check(!lm::writeFileReport({ &text }, dir.filePath(QStringLiteral("no/such/r.html")), options, &error)
+				&& error.startsWith(QCoreApplication::translate("FileReport", "Error creating the report:\n%1").section(QLatin1Char('%'), 0, 0)),
+			"a folder that is not there: Error creating the report");
+		check(lm::fileComparisonKind({ li, ri }) == lm::FileComparisonKind::Image
+				&& lm::fileComparisonKind({ lc, rc }) == lm::FileComparisonKind::Table
+				&& lm::fileComparisonKind({ lb, rb }) == lm::FileComparisonKind::Binary
+				&& lm::fileComparisonKind({ l, r }) == lm::FileComparisonKind::Text
+				&& lm::fileComparisonKind({ lc, rc }, true) == lm::FileComparisonKind::Text,
+			"which comparison a pair of files opens");
+
+		// --- the dialog and Tools > Generate Report ---
+		{
+			MainWindow window;
+			window.openFileComparison(QStringList{ l, r });
+			window.openTableComparison(QStringList{ lc, rc });
+			auto *report = window.findChild<QAction *>(QStringLiteral("toolsGenerateReport"));
+			for (QMenu *menu : window.findChildren<QMenu *>())
+				if (report != nullptr && menu->actions().contains(report))
+					emit menu->aboutToShow();
+			check(report != nullptr && report->isEnabled(), "Tools > Generate Report: on in a file comparison");
+			QStringList titles;
+			QList<bool> checks;
+			QString info;
+			const QString chosen = dir.filePath(QStringLiteral("chosen.html"));
+			lm::setFileReportDialogForTest([&](FileReportDialog *dialog) {
+				WindowListWidget *list = dialog->listForTest();
+				for (int i = 0; i < list->count(); ++i)
+				{
+					titles.append(list->item(i)->text());
+					checks.append(list->isRowChecked(i));
+				}
+				info = dialog->infoLabel()->text();
+				dialog->setRowCheckedForTest(0, true);
+				dialog->fileField()->setEditText(chosen);
+				dialog->accept();
+				return true;
+			});
+			messages.clear();
+			if (report != nullptr)
+				report->trigger();
+			check(titles.size() == 2 && checks == QList<bool>({ false, true })
+					&& info.startsWith(QChar(0x24D8)) && !info.contains(QStringLiteral("\\u")),
+				"the dialog: every comparison, the one in front checked; the sign");
+			const QString written = read(chosen);
+			check(written.count(QStringLiteral("<section id=")) == 2
+					&& written.indexOf(QStringLiteral("cmp-table-text")) < written.indexOf(QStringLiteral("cmp-table-table"))
+					&& messages == QStringList{ QCoreApplication::translate("MainWindow", "Report created successfully.") },
+				"OK: the two checked, in the list's order; Report created");
+			check(QSettings().value(QStringLiteral("ReportFiles/Items")).toStringList().value(0) == chosen,
+				"the file joins the report files' history (the folder report's)");
+			// the clipboard alone: a temporary .html, its file and its text
+			lm::setFileReportDialogForTest([](FileReportDialog *dialog) {
+				dialog->fileField()->setEditText(QString());
+				dialog->copyToClipboardBox()->setChecked(true);
+				dialog->accept();
+				return true;
+			});
+			report->trigger();
+			const QMimeData *copied = QApplication::clipboard()->mimeData();
+			const QString temp = copied != nullptr && !copied->urls().isEmpty()
+				? copied->urls().at(0).toLocalFile() : QString();
+			check(temp.endsWith(QStringLiteral(".html")) && QFileInfo::exists(temp)
+					&& copied->text() == read(temp) && copied->hasHtml(),
+				"the clipboard alone: a temporary .html, as a file, text and HTML");
+			lm::setFileReportDialogForTest(nullptr);
+			GetOptionsMgr()->SaveOption(OPT_REPORTFILES_COPYTOCLIPBOARD, false);
+		}
+
+		// --- -or of a file comparison ---
+		{
+			const QString orFile = dir.filePath(QStringLiteral("or.html"));
+			const lm::CommandLine cmd = lm::CommandLine::parse({ QStringLiteral("-or"), orFile, l, r });
+			MainWindow window;
+			messages.clear();
+			window.openFromCommandLine(cmd);
+			for (int i = 0; i < 20 && !QFileInfo::exists(orFile); ++i)
+				QCoreApplication::processEvents();
+			check(read(orFile).contains(QStringLiteral("cmp-table-text")) && messages.isEmpty(),
+				"-or: the comparison's report as it opens, nothing said");
+		}
+
+		// --- the folder report's "Include file compare report" ---
+		{
+			const QString left = dir.filePath(QStringLiteral("fl"));
+			const QString right = dir.filePath(QStringLiteral("fr"));
+			write(left + QStringLiteral("/same.txt"), "s\n");
+			write(right + QStringLiteral("/same.txt"), "s\n");
+			write(left + QStringLiteral("/sub/diff.txt"), "a\n");
+			write(right + QStringLiteral("/sub/diff.txt"), "b\n");
+			write(right + QStringLiteral("/new.txt"), "n\n");
+			{
+				FolderReportDialog dialog;
+				dialog.styleField()->setCurrentIndex(0);
+				const bool offForLists = !dialog.includeFileReportBox()->isEnabled();
+				dialog.styleField()->setCurrentIndex(2);
+				check(offForLists && dialog.includeFileReportBox()->isEnabled(),
+					"Include file compare report: for Simple HTML only");
+			}
+			FolderCompareView view;
+			view.start(QStringList{ left, right });
+			for (int i = 0; i < 400 && view.isComparingForTest(); ++i)
+			{
+				QThread::msleep(25);
+				QCoreApplication::processEvents();
+			}
+			lm::ReportSettings settings;
+			settings.type = lm::ReportType::SimpleHtml;
+			settings.includeFileReport = true;
+			settings.file = dir.filePath(QStringLiteral("folder.report.html"));
+			messages.clear();
+			view.writeReport(settings, true);
+			const QString folderPage = read(settings.file);
+			const QDir files(dir.filePath(QStringLiteral("folder.report.files")));
+			const QStringList made = files.entryList(QDir::Files);
+			printf("  %s\n", qPrintable(made.join(QStringLiteral(", "))));
+			const QString diffLink = made.filter(QStringLiteral("_sub_diff.txt.html")).value(0);
+			const QString newLink = made.filter(QStringLiteral("_new.txt.html")).value(0);
+			check(made.size() == 2 && !diffLink.isEmpty() && !newLink.isEmpty()
+					&& made.filter(QStringLiteral("same")).isEmpty(),
+				"a report for the file that differs and the one a side misses");
+			check(folderPage.contains(QStringLiteral("<a href=\"folder.report.files/") + diffLink + QStringLiteral("\">diff.txt</a>"))
+					&& !folderPage.contains(QStringLiteral(">same.txt</a>"))
+					&& read(files.filePath(diffLink)).contains(QStringLiteral("cmp-table-text")),
+				"their rows link to them; each is the file's own report");
+		}
+
+		lm::setMessageSinkForTest(nullptr);
+		return ok ? 0 : 1;
+	}
+
+	if (parser.isSet(selftestFolderReportOpt))
+	{
+		// WinMerge's folder comparison report (DirCmpReport,
+		// DirCmpReportDlg, CDirView::OnToolsGenerateReport) and -or: the
+		// four styles, what the list gives them, the dialog, the clipboard
+		// and the report a command line asks for
+		bool ok = true;
+		const auto check = [&ok](bool condition, const char *what)
+		{
+			printf("%-66s %s\n", what, condition ? "ok" : "FAILED");
+			ok = ok && condition;
+		};
+		QTemporaryDir dir;
+		if (!dir.isValid())
+			return 2;
+		const auto write = [](const QString &path, const QByteArray &bytes) {
+			QDir().mkpath(QFileInfo(path).path());
+			QFile f(path);
+			if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || f.write(bytes) != bytes.size())
+				std::exit(2);
+		};
+		const auto read = [](const QString &path) {
+			QFile f(path);
+			return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray("<missing>");
+		};
+		QStringList messages;
+		lm::setMessageSinkForTest([&messages](const QString &text) { messages.append(text); });
+		QStringList questions;
+		bool answerYes = true;
+		lm::setQuestionSinkForTest([&questions, &answerYes](const QString &text, bool *) {
+			questions.append(text);
+			return answerYes;
+		});
+		COptionsMgr *mgr = GetOptionsMgr();
+		const auto viewText = [](const char *text) {
+			return QCoreApplication::translate("FolderCompareView", text);
+		};
+		const auto dialogText = [](const char *text) {
+			return QCoreApplication::translate("FolderReportDialog", text);
+		};
+
+		check(mgr->GetDefault<int>(OPT_REPORTFILES_REPORTTYPE) == 0
+				&& !mgr->GetDefault<bool>(OPT_REPORTFILES_COPYTOCLIPBOARD)
+				&& !mgr->GetDefault<bool>(OPT_REPORTFILES_OPENREPORTFILE)
+				&& !mgr->GetDefault<bool>(OPT_REPORTFILES_INCLUDEFILECMPREPORT)
+				&& mgr->GetDefault<bool>(OPT_REPORTFILES_INCLUDEALLIMAGEPAGES),
+			"WinMerge's defaults: a comma-separated list, the boxes off");
+
+		// --- the four styles, from a list given ---
+		using Data = lm::FolderReportData;
+		Data data;
+		data.roots = { QStringLiteral("/a&b"), QStringLiteral("/c") };
+		data.columns = { { QStringLiteral("Filename"), QStringLiteral("WDirHdr_Name") },
+			{ QStringLiteral("Comparison Result"), QStringLiteral("WDirHdr_Status") } };
+		Data::Row up;
+		up.cells = { QStringLiteral(".."), QString() };
+		up.parentFolder = true;
+		up.image = static_cast<int>(lm::DiffImage::DirUp);
+		Data::Row diff;
+		diff.cells = { QStringLiteral("x,y.txt"), QStringLiteral("Text files are different") };
+		diff.background = QColor(0xf0, 0xde, 0x7d);
+		diff.text = QColor(Qt::black);
+		diff.image = static_cast<int>(lm::DiffImage::TextDiff);
+		Data::Row same;
+		same.cells = { QStringLiteral("say \"hi\".txt"), QStringLiteral("Identical") };
+		same.background = QColor(Qt::white);
+		same.text = QColor(Qt::red);
+		same.image = static_cast<int>(lm::DiffImage::TextSame);
+		same.indent = 1;
+		data.rows = { up, diff, same };
+		const QString title = lm::folderReportTitle(data.roots);
+		check(title == QCoreApplication::translate("FolderReport", "Compare %1 with %2")
+				.arg(QStringLiteral("/a&b"), QStringLiteral("/c"))
+				&& lm::folderReportTitle({ QStringLiteral("/a"), QStringLiteral("/b"), QStringLiteral("/c") })
+					== QCoreApplication::translate("FolderReport", "Compare %1 with %2 and %3")
+						.arg(QStringLiteral("/a"), QStringLiteral("/b"), QStringLiteral("/c")),
+			"the title: Compare ... with ..., and ... for three");
+		const QByteArray csv = lm::folderReportText(data, lm::ReportType::CommaList, QStringLiteral("T"));
+		check(csv == (title + QStringLiteral("\nT\nFilename,Comparison Result\n\n"
+					"\"x,y.txt\",Text files are different\n\"say \"\"hi\"\".txt\",Identical")).toUtf8(),
+			"CSV: title, time, columns; the .. row's empty line; quoted cells");
+		const QByteArray tsv = lm::folderReportText(data, lm::ReportType::TabList, QStringLiteral("T"));
+		check(tsv == (title + QStringLiteral("\nT\nFilename\tComparison Result\n\n"
+					"x,y.txt\tText files are different\n\"say \"\"hi\"\".txt\"\tIdentical")).toUtf8(),
+			"TSV: tabs, a comma left as it is");
+		const QByteArray xml = lm::folderReportText(data, lm::ReportType::SimpleXml, QStringLiteral("T"));
+		check(xml == QByteArray("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<WinMergeDiffReport version=\"2\">\n"
+					"<left>/a&amp;b</left>\n<right>/c</right>\n<time>T</time>\n"
+					"<column_name><WDirHdr_Name>Filename</WDirHdr_Name><WDirHdr_Status>Comparison Result</WDirHdr_Status></column_name>\n"
+					"<filediff><WDirHdr_Name>x,y.txt</WDirHdr_Name><WDirHdr_Status>Text files are different</WDirHdr_Status></filediff>\n"
+					"<filediff><WDirHdr_Name>say &quot;hi&quot;.txt</WDirHdr_Name><WDirHdr_Status>Identical</WDirHdr_Status></filediff>\n"
+					"</WinMergeDiffReport>\n"),
+			"XML: WinMerge's format, the texts escaped, no .. row");
+		Data three = data;
+		three.roots = { QStringLiteral("/a"), QStringLiteral("/m"), QStringLiteral("/b") };
+		check(lm::folderReportText(three, lm::ReportType::SimpleXml, QStringLiteral("T"))
+				.contains("<left>/a</left>\n<middle>/m</middle>\n<right>/b</right>\n"),
+			"XML of three: the middle folder too");
+		const QByteArray html = lm::folderReportText(data, lm::ReportType::SimpleHtml, QStringLiteral("T"));
+		check(html.startsWith("<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\"\n")
+				&& html.contains("\t<title>" + QString(title).replace(QStringLiteral("&"), QStringLiteral("&amp;")).toUtf8() + "</title>\n")
+				&& html.contains("<h2>" + QString(title).replace(QStringLiteral("&"), QStringLiteral("&amp;")).toUtf8() + "</h2>\n<p>T</p>\n"),
+			"HTML: the title in the head and above the table, escaped");
+		check(html.contains("\t\t.icon23 { background-image: url('data:image/png;base64,iVBOR")
+				&& html.contains("\t\t.icon26 {") && html.contains("\t\t.icon27 {")
+				&& html.contains("\t\t.indent0 { padding-left: 20px; background-position: 2px center; }\n")
+				&& html.contains("\t\t.indent1 { padding-left: 28px; background-position: 10px center; }\n"),
+			"HTML: each image used as a PNG, the .. row's too; each level");
+		check(html.contains("<tr>\n<th>Filename</th><th>Comparison Result</th></tr>\n"
+					"<tr style='background-color: #f0de7d'><td class=\"icon26 indent0\">x,y.txt</td><td>Text files are different</td></tr>\n"
+					"<tr style='color: #ff0000; background-color: #ffffff'><td class=\"icon27 indent1\">say &quot;hi&quot;.txt</td><td>Identical</td></tr>\n"
+					"</table>\n</body>\n</html>\n")
+				&& !html.contains(">..<"),
+			"HTML: the rows in their colors, black text left out, no .. row");
+
+		// --- the list of a folder comparison ---
+		const QString left = dir.filePath(QStringLiteral("left"));
+		const QString right = dir.filePath(QStringLiteral("right"));
+		write(left + QStringLiteral("/same.txt"), "same\n");
+		write(right + QStringLiteral("/same.txt"), "same\n");
+		write(left + QStringLiteral("/diff.txt"), "one\n");
+		write(right + QStringLiteral("/diff.txt"), "two\n");
+		write(left + QStringLiteral("/only-left.txt"), "l\n");
+		write(left + QStringLiteral("/sub/in.txt"), "x\n");
+		write(right + QStringLiteral("/sub/in.txt"), "y\n");
+		const auto waitFor = [](FolderCompareView *view) {
+			for (int i = 0; i < 400 && view->isComparingForTest(); ++i)
+			{
+				QThread::msleep(25);
+				QCoreApplication::processEvents();
+			}
+		};
+		const auto names = [](const lm::FolderReportData &report) {
+			QStringList list;
+			for (const lm::FolderReportData::Row &row : report.rows)
+				list.append(QString::number(row.indent) + QLatin1Char(':') + row.cells.value(0));
+			return list;
+		};
+		{
+			FolderCompareView view;
+			view.start(QStringList{ left, right });
+			waitFor(&view);
+			lm::FolderReportData report = view.reportData();
+			QTreeWidget *tree = view.treeForTest();
+			QStringList shownTitles;
+			for (int visual = 0; visual < tree->header()->count(); ++visual)
+			{
+				const int logical = tree->header()->logicalIndex(visual);
+				if (!tree->header()->isSectionHidden(logical))
+					shownTitles.append(tree->headerItem()->text(logical));
+			}
+			QStringList titles;
+			for (const lm::FolderReportData::Column &column : report.columns)
+				titles.append(column.title);
+			printf("  %s\n", qPrintable(names(report).join(QStringLiteral(", "))));
+			check(report.roots == QStringList{ left, right } && titles == shownTitles
+					&& report.columns.value(0).key == QStringLiteral("WDirHdr_Name"),
+				"the folders, and the columns shown, by their titles");
+			check(names(report).contains(QStringLiteral("0:same.txt"))
+					&& names(report).contains(QStringLiteral("1:in.txt"))
+					&& names(report).contains(QStringLiteral("0:sub")),
+				"the rows listed, a subfolder's one level in");
+			const int diffAt = names(report).indexOf(QStringLiteral("0:diff.txt"));
+			check(diffAt >= 0 && report.rows.at(diffAt).image == static_cast<int>(lm::DiffImage::TextDiff)
+					&& report.rows.at(diffAt).background == lm::dirColors().diff,
+				"a row's image and its color, as the list's");
+			view.setShowFilterForTest(FolderCompareView::ShowIdentical, false);
+			report = view.reportData();
+			check(!names(report).contains(QStringLiteral("0:same.txt")), "a row the View filters hide is out");
+			view.setShowFilterForTest(FolderCompareView::ShowIdentical, true);
+			for (int i = 0; i < tree->topLevelItemCount(); ++i)
+				if (tree->topLevelItem(i)->text(0) == QStringLiteral("sub"))
+					tree->topLevelItem(i)->setExpanded(false);
+			report = view.reportData();
+			check(names(report).contains(QStringLiteral("0:sub")) && !names(report).contains(QStringLiteral("1:in.txt")),
+				"a collapsed folder's items are out");
+
+			// --- the dialog ---
+			{
+				FolderReportDialog dialog;
+				check(dialog.windowTitle() == dialogText("Folder Compare Report")
+						&& dialog.styleField()->count() == 4
+						&& dialog.styleField()->currentData().toInt() == 0
+						&& dialog.fileField()->currentText().isEmpty(),
+					"the dialog: four styles, the comma-separated list first");
+				messages.clear();
+				dialog.accept();
+				check(dialog.result() != QDialog::Accepted
+						&& messages == QStringList{ dialogText("Specify an output file.") },
+					"no file and no clipboard: Specify an output file");
+				dialog.fileField()->setEditText(QStringLiteral("/some/where.csv"));
+				QMouseEvent doubleClick(QEvent::MouseButtonDblClick, QPointF(2, 2), QPointF(2, 2),
+					Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+				QCoreApplication::sendEvent(dialog.copyToClipboardBox(), &doubleClick);
+				check(dialog.fileField()->currentText().isEmpty(),
+					"a double click on Copy to clipboard empties the file");
+			}
+			const QString html1 = dir.filePath(QStringLiteral("reports/one.html"));
+			std::function<void(FolderReportDialog *)> fill;
+			lm::setReportDialogForTest([&fill](FolderReportDialog *dialog) {
+				if (!fill)
+					return false;
+				fill(dialog);
+				dialog->accept();
+				return dialog->result() == QDialog::Accepted;
+			});
+			fill = [&html1](FolderReportDialog *dialog) {
+				dialog->fileField()->setEditText(html1);
+				dialog->styleField()->setCurrentIndex(2);
+			};
+			messages.clear();
+			view.generateReport();
+			check(read(html1).startsWith("<!DOCTYPE HTML") && read(html1).contains("diff.txt</td>")
+					&& messages == QStringList{ viewText("Report created successfully.") },
+				"Generate Report: the folder made, the HTML, its message");
+			check(mgr->GetInt(OPT_REPORTFILES_REPORTTYPE) == 2
+					&& QSettings().value(QStringLiteral("ReportFiles/Items")).toStringList().value(0) == html1,
+				"OK keeps the style and the file's history");
+			{
+				FolderReportDialog dialog;
+				check(dialog.fileField()->currentText() == html1
+						&& dialog.styleField()->currentData().toInt() == 2,
+					"reopened: the last file and style");
+				questions.clear();
+				answerYes = false;
+				dialog.accept();
+				check(dialog.result() != QDialog::Accepted && questions == QStringList{
+						QCoreApplication::translate("MessageBoxes", "Report file already exists. Overwrite?") },
+					"an existing file: asked, No keeps the dialog");
+				answerYes = true;
+			}
+			// the clipboard alone: a temporary file, kept for it
+			fill = [](FolderReportDialog *dialog) {
+				dialog->fileField()->setEditText(QString());
+				dialog->styleField()->setCurrentIndex(0);
+				dialog->copyToClipboardBox()->setChecked(true);
+			};
+			view.generateReport();
+			const QMimeData *copied = QApplication::clipboard()->mimeData();
+			const QString temp = copied != nullptr && !copied->urls().isEmpty()
+				? copied->urls().at(0).toLocalFile() : QString();
+			check(temp.endsWith(QStringLiteral(".csv")) && QFileInfo::exists(temp)
+					&& copied->text() == QString::fromUtf8(read(temp))
+					&& copied->text().contains(QStringLiteral("diff.txt")),
+				"the clipboard alone: a temporary .csv, its text and its file");
+			{
+				FolderReportDialog dialog;
+				check(dialog.fileField()->currentText().isEmpty() && dialog.fileField()->count() == 1,
+					"the field left empty opens empty, its history kept");
+			}
+			// opened after: the external editor for a list
+			QStringList editor;
+			lm::setExternalEditorForTest([&editor](const QStringList &command) {
+				editor = command;
+				return true;
+			});
+			const QString csvFile = dir.filePath(QStringLiteral("reports/two.csv"));
+			fill = [&csvFile](FolderReportDialog *dialog) {
+				dialog->fileField()->setEditText(csvFile);
+				dialog->copyToClipboardBox()->setChecked(false);
+				dialog->openReportBox()->setChecked(true);
+			};
+			view.generateReport();
+			check(editor.contains(csvFile) && QFileInfo::exists(csvFile) && !QFileInfo::exists(temp),
+				"Open report after generating: the editor; the last temporary gone");
+			lm::setExternalEditorForTest({});
+			mgr->SaveOption(OPT_REPORTFILES_OPENREPORTFILE, false);
+			// a path that is no full one: its error, which upstream drops
+			fill = [](FolderReportDialog *dialog) {
+				dialog->fileField()->setEditText(QStringLiteral("relative.csv"));
+			};
+			messages.clear();
+			view.generateReport();
+			check(messages == QStringList{ viewText("Error creating the report:\n%1")
+					.arg(QCoreApplication::translate("FolderReport", "Folder does not exist.")) },
+				"a relative path: Error creating the report, Folder does not exist");
+			lm::setReportDialogForTest(nullptr);
+		}
+
+		// --- -or: as the comparison ends, the saved style, no message ---
+		{
+			mgr->SaveOption(OPT_REPORTFILES_REPORTTYPE, 3);
+			mgr->SaveOption(OPT_REPORTFILES_COPYTOCLIPBOARD, false);
+			const QString orFile = dir.filePath(QStringLiteral("or/out.html"));
+			FolderCompareView view;
+			view.setReportFile(orFile);
+			messages.clear();
+			view.start(QStringList{ left, right });
+			waitFor(&view);
+			check(read(orFile).startsWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<WinMergeDiffReport")
+					&& messages.isEmpty(),
+				"-or: the saved style whatever the extension, no message");
+			QFile::remove(orFile);
+			view.recompare();
+			waitFor(&view);
+			check(!QFileInfo::exists(orFile), "-or writes one report only");
+			using Cmd = lm::CommandLine;
+			const Cmd cmd = Cmd::parse({ QStringLiteral("-or"), QStringLiteral("rel/out.csv"), left, right });
+			check(cmd.reportFile == QDir::current().absoluteFilePath(QStringLiteral("rel/out.csv"))
+					&& cmd.unsupported.isEmpty(),
+				"-or taken in full, no longer unsupported");
+		}
+
+		// --- the menu ---
+		{
+			MainWindow window;
+			auto *report = window.findChild<QAction *>(QStringLiteral("toolsGenerateReport"));
+			check(report != nullptr && !report->isEnabled(), "Tools > Generate Report: off without a folder comparison");
+			window.openFolderComparison(left, right);
+			auto *view = window.findChild<FolderCompareView *>();
+			if (view == nullptr || report == nullptr)
+				return 2;
+			waitFor(view);
+			for (QMenu *menu : window.findChildren<QMenu *>())
+				if (menu->actions().contains(report))
+					emit menu->aboutToShow();
+			check(report->isEnabled(), "on in a folder comparison that is done");
+		}
+
+		lm::clearAllRecentItems();
+		check(!QSettings().contains(QStringLiteral("ReportFiles/Items"))
+				&& !QSettings().contains(QStringLiteral("ReportFiles/Empty")),
+			"Clear all recent items empties the report file's history");
+		lm::setMessageSinkForTest(nullptr);
+		lm::setQuestionSinkForTest(nullptr);
 		return ok ? 0 : 1;
 	}
 

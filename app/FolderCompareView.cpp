@@ -2,14 +2,20 @@
 #include "pch.h"
 
 #include "FolderCompareView.h"
+#include "DiffContext.h"
+#include "DiffItem.h"
+#include "paths.h"
 #include "DisplayFilterBar.h"
 #include "EngineOptions.h"
 #include "FileFilterHelper.h"
 #include "FileFilterMenu.h"
 #include "FileFilters.h"
+#include "ArchiveCompare.h"
 #include "FileOps.h"
+#include "FileReport.h"
 #include "Icons.h"
 #include "MessageBoxes.h"
+#include "SandboxAccess.h"
 #include "Theme.h"
 #include "SyntaxColors.h"
 #include <windows.h> // ports: COLOR_*
@@ -20,7 +26,9 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QDesktopServices>
 #include <QHeaderView>
+#include <QUrl>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLocale>
@@ -67,6 +75,7 @@ enum ItemRole
 	RoleItemIndex,  ///< the item's place in the result's list, where its
 	                ///  folder and the engine's own item are
 	RoleParentFolder, ///< the ".." row of a comparison without subfolders
+	RoleImage,      ///< the lm::DiffImage the row shows, for the report
 };
 
 /** A row of the list. The ".." row (CDirView's special item) heads it
@@ -170,16 +179,16 @@ QString categoryText(lm::FolderCompareItem::Category category,
 
 /** GetColImage: WinMerge's image of an item, by its result and, for
     files a content compare took, their kind. */
-QIcon categoryIcon(lm::FolderCompareItem::Category category,
+lm::DiffImage categoryImage(lm::FolderCompareItem::Category category,
 	lm::FolderCompareItem::FileType type, bool isDir)
 {
 	using Item = lm::FolderCompareItem;
 	using D = lm::DiffImage;
-	const auto image = [isDir](D dir, D file) { return lm::diffImage(isDir ? dir : file); };
+	const auto image = [isDir](D dir, D file) { return isDir ? dir : file; };
 	switch (category)
 	{
-	case Item::Error: return lm::diffImage(D::Error);
-	case Item::Aborted: return lm::diffImage(D::Abort);
+	case Item::Error: return D::Error;
+	case Item::Aborted: return D::Abort;
 	case Item::Skipped: return image(D::DirSkip, D::Skip);
 	case Item::LeftOnly: return image(D::LDirUnique, D::LUnique);
 	case Item::MiddleOnly: return image(D::MDirUnique, D::MUnique);
@@ -210,6 +219,12 @@ QIcon categoryIcon(lm::FolderCompareItem::Category category,
 	}
 	// DIFFIMG_DIR, DIFFIMG_FILE: no result
 	return image(D::Dir, D::File);
+}
+
+QIcon categoryIcon(lm::FolderCompareItem::Category category,
+	lm::FolderCompareItem::FileType type, bool isDir)
+{
+	return lm::diffImage(categoryImage(category, type, isDir));
 }
 
 /** WinMerge's COMPAREFLAGS3WAY suffix on the Result column. */
@@ -294,6 +309,7 @@ void FolderCompareView::setRowCategory(QTreeWidgetItem *row,
 	row->setData(0, RoleCategory, static_cast<int>(category));
 	row->setData(0, RoleThreeWay, static_cast<int>(threeWay));
 	row->setIcon(ColName, categoryIcon(category, type, isDir));
+	row->setData(0, RoleImage, static_cast<int>(categoryImage(category, type, isDir)));
 	// OnCustomDraw: the items in the scheme's colors, unless the folder
 	// comparison colors none (OPT_DIRCLR_USE_COLORS)
 	QColor color;
@@ -722,6 +738,15 @@ void FolderCompareView::compareFinished()
 	m_methodButton->setEnabled(true);
 	const lm::FolderCompareResult result = m_watcher.result();
 	populate(result);
+	// -or: one report, as the comparison ends, before anything closes
+	// LibreMerge (-noninteractive, -x)
+	if (!m_reportFile.isEmpty())
+	{
+		lm::ReportSettings settings = lm::savedReportSettings();
+		settings.file = m_reportFile;
+		m_reportFile.clear();
+		writeReport(settings, true);
+	}
 	m_job.reset();
 	emit compared(!result.ok || result.aborted ? -1 : result.different + result.unique);
 }
@@ -1474,8 +1499,10 @@ void FolderCompareView::rebuildRows()
 		auto *up = new FolderRow(m_tree);
 		up->setText(ColName, QStringLiteral(".."));
 		// DIFFIMG_DIRUP, DIFFIMG_DIRUP_DISABLE
-		up->setIcon(ColName, lm::diffImage(upward == Upward::No
-			? lm::DiffImage::DirUpDisable : lm::DiffImage::DirUp));
+		const lm::DiffImage upImage = upward == Upward::No
+			? lm::DiffImage::DirUpDisable : lm::DiffImage::DirUp;
+		up->setIcon(ColName, lm::diffImage(upImage));
+		up->setData(0, RoleImage, static_cast<int>(upImage));
 		up->setData(0, RoleParentFolder, true);
 		up->setData(0, RoleIsFile, false);
 		up->setData(0, RoleName, QStringLiteral(".."));
@@ -1509,6 +1536,7 @@ QTreeWidgetItem *FolderCompareView::folderNode(const QString &folder,
 	row->setText(ColName, name);
 	row->setText(ColFolder, parentFolder);
 	row->setIcon(ColName, lm::diffImage(lm::DiffImage::Dir));
+	row->setData(0, RoleImage, static_cast<int>(lm::DiffImage::Dir));
 	for (int i = 0; i < m_sides; ++i)
 	{
 		const QString path = m_roots[i] + QLatin1Char('/') + folder;
@@ -1889,6 +1917,9 @@ void FolderCompareView::openParentFolders()
 	QStringList parents;
 	if (upwardDirectory(&parents) != Upward::Regular)
 		return;
+	// in the App Sandbox, folders above the ones given are asked for
+	if (!lm::ensureAccess(this, parents))
+		return;
 	if (QGuiApplication::keyboardModifiers() & Qt::ControlModifier)
 		emit openFolderComparisonRequested(parents);
 	else
@@ -2096,4 +2127,312 @@ void FolderCompareView::selectRowsForTest(const QStringList &names)
 	for (const QString &name : names)
 		if (QTreeWidgetItem *row = findRowByName(name))
 			row->setSelected(true);
+}
+
+// --- WinMerge's Tools > Generate Patch from the list ---
+
+namespace
+{
+
+/** DirActions::IsItemIdenticalOrSkipped: a file identical, skipped or in
+    error; a folder when one in it is. */
+bool identicalOrSkipped(const DIFFITEM &di)
+{
+	if (!di.HasChildren())
+		return di.diffcode.diffcode != 0 && (di.diffcode.isResultSame()
+			|| di.diffcode.isResultFiltered() || di.diffcode.isResultError());
+	for (DIFFITEM *child = di.GetFirstChild(); child != nullptr; child = child->GetFwdSiblingLink())
+		if (identicalOrSkipped(*child))
+			return true;
+	return false;
+}
+
+/** IsItemNavigableDiff: an item with differences, one on some side only
+    among them. */
+bool navigableDiff(const DIFFITEM &di)
+{
+	if (di.diffcode.diffcode == 0)
+		return false;
+	if (di.diffcode.isResultFiltered() || di.diffcode.isResultError())
+		return false;
+	if (!di.diffcode.isResultDiff() && di.diffcode.existAll())
+		return false;
+	return true;
+}
+
+} // namespace
+
+bool FolderCompareView::selectionHasIdenticalOrSkipped() const
+{
+	for (QTreeWidgetItem *row : selectedResultRows())
+	{
+		const lm::FolderCompareItem *item = resultItem(row);
+		if (item != nullptr && item->engineItem != nullptr && identicalOrSkipped(*item->engineItem))
+			return true;
+	}
+	return false;
+}
+
+QList<lm::PatchFiles> FolderCompareView::patchItems(bool diffsOnly) const
+{
+	QList<lm::PatchFiles> items;
+	const CDiffContext *context = m_result.context.get();
+	if (context == nullptr)
+		return items;
+	// each engine item's place in the result, for its image
+	QHash<const DIFFITEM *, int> places;
+	for (int i = 0; i < m_result.items.size(); ++i)
+		if (m_result.items.at(i).engineItem != nullptr)
+			places.insert(m_result.items.at(i).engineItem, i);
+
+	// AddPatchItem: a folder by the items in it, the first two sides only
+	std::function<void(const DIFFITEM &)> add = [&](const DIFFITEM &di) {
+		if (di.diffcode.diffcode == 0)
+			return;
+		if (di.diffcode.isDirectory())
+		{
+			for (DIFFITEM *child = di.GetFirstChild(); child != nullptr; child = child->GetFwdSiblingLink())
+				add(*child);
+			return;
+		}
+		if (diffsOnly && !navigableDiff(di))
+			return;
+		if (!di.diffcode.exists(0) && !di.diffcode.exists(1))
+			return;
+		lm::PatchFiles files;
+		for (int side = 0; side < 2; ++side)
+		{
+			if (!di.diffcode.exists(side))
+				continue;
+			const String &name = di.diffFileInfo[side].filename.get();
+			const String &subdir = di.diffFileInfo[side].path.get();
+			const QString patchName = QString::fromStdString(
+				subdir.empty() ? name : paths::ConcatPath(subdir, name));
+			const QString file = QString::fromStdString(paths::ConcatPath(
+				di.getFilepath(side, context->GetNormalizedPath(side)), name));
+			(side == 0 ? files.pathLeft : files.pathRight) = patchName;
+			(side == 0 ? files.lfile : files.rfile) = file;
+		}
+		files.title = !files.pathLeft.isEmpty() ? files.pathLeft : files.pathRight;
+		const auto place = places.constFind(&di);
+		if (place != places.constEnd())
+		{
+			const lm::FolderCompareItem &item = m_result.items.at(*place);
+			files.diffStatus = static_cast<int>(categoryImage(item.category, item.fileType, item.isDir));
+		}
+		items.append(files);
+	};
+	for (QTreeWidgetItem *row : selectedResultRows())
+	{
+		const lm::FolderCompareItem *item = resultItem(row);
+		if (item != nullptr && item->engineItem != nullptr && !item->removed)
+			add(*item->engineItem);
+	}
+	return items;
+}
+
+void FolderCompareView::generatePatch()
+{
+	// PromptPatchOnlyDiffItems: asked only when some selected item would
+	// be left out
+	bool diffsOnly = true;
+	if (selectionHasIdenticalOrSkipped())
+	{
+		const std::optional<bool> answer = lm::askOnlyDiffItems(this);
+		if (!answer.has_value())
+			return;
+		diffsOnly = *answer;
+	}
+	lm::createPatch(this, patchItems(diffsOnly));
+}
+
+// --- WinMerge's Tools > Generate Report ---
+
+namespace
+{
+
+/** The text of a tree's header for a column. */
+QString headerText(const QTreeWidget *tree, int column)
+{
+	return tree->headerItem()->text(column);
+}
+
+} // namespace
+
+lm::FolderReportData FolderCompareView::reportData(QList<QTreeWidgetItem *> *items) const
+{
+	lm::FolderReportData data;
+	// SetRootPaths: the folders, an archive's by its own path
+	// (ApplyDisplayRoot)
+	for (int side = 0; side < m_sides; ++side)
+	{
+		QString root = QDir::cleanPath(m_roots[side]);
+		if (side < m_archiveRoots.size() && side < m_archiveSources.size())
+		{
+			const QString temp = QDir::cleanPath(m_archiveRoots.at(side));
+			if (root == temp || root.startsWith(temp + QLatin1Char('/')))
+				root = m_archiveSources.at(side) + root.mid(temp.size());
+		}
+		data.roots.append(QDir::toNativeSeparators(root));
+	}
+	// the columns shown, in their order on screen
+	QList<int> columns;
+	const QHeaderView *header = m_tree->header();
+	for (int visual = 0; visual < header->count(); ++visual)
+	{
+		const int logical = header->logicalIndex(visual);
+		if (header->isSectionHidden(logical))
+			continue;
+		columns.append(logical);
+		data.columns.append({ headerText(m_tree, logical),
+			QStringLiteral("WDirHdr_") + columnRegistryName(logical) });
+	}
+	// the rows listed, in their order: what the View filters and the
+	// hidden items leave, a collapsed folder's without its items; each in
+	// the list's colors (its own when the comparison colors none, where
+	// upstream wrote black on black)
+	const QPalette palette = m_tree->palette();
+	std::function<void(QTreeWidgetItem *, int)> add = [&](QTreeWidgetItem *item, int level) {
+		if (item->isHidden())
+			return;
+		lm::FolderReportData::Row row;
+		for (const int col : columns)
+			row.cells.append(item->text(col));
+		const QBrush background = item->background(0);
+		const QBrush text = item->foreground(0);
+		row.background = background.style() != Qt::NoBrush
+			? background.color() : palette.color(QPalette::Base);
+		row.text = text.style() != Qt::NoBrush ? text.color() : palette.color(QPalette::Text);
+		row.image = item->data(0, RoleImage).isValid() ? item->data(0, RoleImage).toInt() : -1;
+		row.indent = level;
+		row.parentFolder = item->data(0, RoleParentFolder).toBool();
+		data.rows.append(row);
+		if (items != nullptr)
+			items->append(item);
+		if (item->isExpanded())
+			for (int i = 0; i < item->childCount(); ++i)
+				add(item->child(i), level + 1);
+	};
+	for (int i = 0; i < m_tree->topLevelItemCount(); ++i)
+		add(m_tree->topLevelItem(i), 0);
+	return data;
+}
+
+bool FolderCompareView::writeReport(const lm::ReportSettings &settings, bool fromCommandLine)
+{
+	QList<QTreeWidgetItem *> items;
+	lm::FolderReportData data = reportData(&items);
+	const bool html = settings.type == lm::ReportType::SimpleHtml;
+	QString path = settings.file;
+	// the clipboard alone: a temporary file of the style's extension
+	std::unique_ptr<TempFile> temp;
+	if (path.isEmpty())
+	{
+		temp = std::make_unique<TempFile>();
+		path = QString::fromStdString(temp->Create(String(),
+			lm::reportExtension(settings.type).toStdString()));
+	}
+	else if (!fromCommandLine)
+	{
+		lm::ensureWriteAccess(this, path, tr(
+			"To write the report, LibreMerge needs your permission "
+			"to write in this folder:\n%1\n\n"
+			"Click Allow to give it, or pick a folder above it."));
+	}
+	if (html && settings.includeFileReport)
+		writeFileReports(path, items, &data);
+	QString error;
+	bool ok = lm::writeFolderReport(data, settings.type, path, &error);
+	if (ok && settings.copyToClipboard && !lm::copyReportToClipboard(path, html))
+	{
+		ok = false;
+		error = tr("Failed to copy to clipboard.");
+	}
+	m_reportTempFile = std::move(temp);
+	if (!ok)
+	{
+		// upstream shows none of its errors
+		lm::showError(this, tr("Error creating the report:\n%1").arg(error));
+		return false;
+	}
+	// -or: no message, and nothing opened (CDirDoc's GetReportFile check)
+	if (fromCommandLine)
+		return true;
+	lm::showInformation(this, tr("Report created successfully."));
+	if (settings.openReport)
+	{
+		if (html)
+			QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+		else
+			lm::openInExternalEditor(this, path, 1);
+	}
+	return true;
+}
+
+void FolderCompareView::writeFileReports(const QString &path,
+	const QList<QTreeWidgetItem *> &items, lm::FolderReportData *data)
+{
+	// DirCmpReport: "<report>.files" next to the report, made before the
+	// rows even if none gets a report
+	const QFileInfo info(path);
+	const QString name = info.fileName();
+	const int dot = name.lastIndexOf(QLatin1Char('.'));
+	data->linkFolder = (dot >= 0 ? name.left(dot) : name) + QStringLiteral(".files");
+	const QString destination = info.path() + QLatin1Char('/') + data->linkFolder;
+	QDir().mkpath(destination);
+	const lm::FileReportOptions options = lm::fileReportOptions();
+	for (int i = 0; i < data->rows.size() && i < items.size(); ++i)
+	{
+		// FileCmpReport: the files that differ or that a side misses
+		// (IsItemNavigableDiff), not an archive
+		QTreeWidgetItem *item = items.at(i);
+		if (data->rows.at(i).parentFolder || !item->data(0, RoleIsFile).toBool())
+			continue;
+		using Cat = lm::FolderCompareItem::Category;
+		const auto category = static_cast<Cat>(item->data(0, RoleCategory).toInt());
+		if (category == Cat::Identical || category == Cat::Skipped || category == Cat::Error
+			|| category == Cat::NotCompared || category == Cat::Aborted)
+			continue;
+		QStringList paths;
+		QString existing;
+		for (int side = 0; side < m_sides; ++side)
+		{
+			paths.append(sidePath(item, side));
+			if (existing.isEmpty())
+				existing = paths.back();
+		}
+		if (lm::isArchiveFile(intendedSidePath(item, 0)) || existing.isEmpty())
+			continue;
+		// "<row>_<the item's path, its slashes as underscores>.html"
+		const QString folder = item->data(0, RoleFolder).toString();
+		QString relative = QFileInfo(existing).fileName();
+		if (!folder.isEmpty())
+			relative = folder + QLatin1Char('/') + relative;
+		relative.replace(QLatin1Char('/'), QLatin1Char('_'));
+		const QString link = QString::number(i) + QLatin1Char('_') + relative + QStringLiteral(".html");
+		// opened out of sight (upstream opens each in a window and closes
+		// it); its errors only on the terminal, as upstream's go to the log
+		QString error;
+		std::unique_ptr<QWidget> view = lm::openReportComparison(paths, &error);
+		if (view == nullptr || !lm::writeFileReport({ view.get() },
+				destination + QLatin1Char('/') + link, options, &error))
+		{
+			if (!error.isEmpty())
+				fprintf(stderr, "%s\n", qPrintable(error));
+			continue;
+		}
+		(*data).rows[i].link = link;
+	}
+}
+
+void FolderCompareView::generateReport()
+{
+	// upstream's item stays on while a comparison runs, and its report
+	// then waits for nothing and is lost
+	if (isComparing())
+		return;
+	FolderReportDialog dialog(this);
+	if (!lm::runReportDialog(dialog))
+		return;
+	writeReport(dialog.settings(), false);
 }

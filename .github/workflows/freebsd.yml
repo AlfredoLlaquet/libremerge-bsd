@@ -1,16 +1,8 @@
 # LM4BSD BEGIN ADDITION
 name: FreeBSD
 
-# The release tag points to a commit already tested on development.
+# Start this workflow manually to prepare the FreeBSD release files.
 on:
-  push:
-    branches: ['**']
-    paths-ignore:
-      - AGENTS.md
-      - BETTER_AGENTS.md
-      - README.md
-      - packaging/openbsd/README.md
-  pull_request:
   workflow_dispatch:
 
 permissions:

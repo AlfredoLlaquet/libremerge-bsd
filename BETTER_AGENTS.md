@@ -100,6 +100,71 @@ Build and install the documented source checkout with base Clang as a regular us
 
 Install the resulting `.tgz` in a separate VM created from official OpenBSD media on an empty disk with the base and X sets. Use the normal OpenBSD mirrors for runtime dependencies. Test a fresh installation and an upgrade from the previous available package, verifying its installed version before and after the upgrade. Verify the source-update commands from an existing checkout. Cover file and folder comparison, a saved merge and its backup, application self-tests, and the source build’s CTest suite. Record the release, architecture, tested commit, and workflow results.
 
+#### GLib critical warnings on OpenBSD
+
+**Investigated December 21, 2026. Cause provisionally identified.**
+
+During the validation of `v1.9.0-bsd.2`, LibreMerge repeatedly produced the following diagnostic on OpenBSD 8.0 amd64.
+
+```text
+GLib-CRITICAL: g_main_context_pop_thread_default: assertion 'stack != NULL' failed
+```
+
+##### Observations
+
+| Test environment | Warnings recorded |
+| --- | ---: |
+| [OpenBSD source installation and upgrade](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/50691125338/job/156421560306) | 100 |
+| [OpenBSD package installation and upgrade](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/50691125338/job/156431018528) | 102 |
+| [FreeBSD builds, installations, and upgrades](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/50691127051) | 0 |
+
+The OpenBSD warnings followed an exceptionally consistent pattern.
+
+- They occurred even when executing `libremerge --version` and `libremerge --help`.
+- Each complete sequence of installed application checks produced exactly 25 visible warnings, across eight repetitions. The two separate `--version` checks accounted for the other two warnings.
+- All warnings belonging to the same process occurred within seven milliseconds of one another.
+- Their timing strongly suggests that they occur during cleanup as LibreMerge terminates. The logs do not explicitly record when shutdown begins.
+- The previous OpenBSD release produced the same diagnostic.
+
+All automated tests passed. File comparisons, folder comparisons, reports, saved merges, and backups produced the expected results.
+
+Alfredo Llaquet-Alsina personally tested LibreMerge 1.9.0 on an OpenBSD 8.0 virtual machine and confirmed that the graphical interface worked normally. No visible malfunction was observed.
+
+The recorded warning counts are lower bounds because [the application test script](packaging/run_selftests.sh) suppresses diagnostic output from successful individual tests.
+
+##### Probable cause
+
+The leading hypothesis concerns the interaction between Qt, GLib, and OpenBSD's handling of thread termination.
+
+Qt uses GLib to manage events. When Qt destroys its GLib event dispatcher, it calls `g_main_context_pop_thread_default()`, the precise function producing the warning.
+
+FreeBSD and OpenBSD implement the cleanup of thread-specific information differently.
+
+- **FreeBSD** processes cleanup functions in ascending order of their assigned key numbers.
+- **OpenBSD** processes the most recently created thread-specific storage entries first.
+
+Neither operating system guarantees applications a particular cleanup order.
+
+The suspected sequence on OpenBSD is that GLib releases a thread's event-handling information before Qt requests its removal. GLib then reports that the expected information no longer exists.
+
+The relevant Qt source file, `qeventdispatcher_glib.cpp`, is byte-for-byte identical in Qt 6.11.2, used by OpenBSD, and Qt 6.11.3, used by FreeBSD Quarterly.
+
+The evidence strongly suggests a compatibility problem between Qt and OpenBSD's thread cleanup behavior. If this hypothesis is correct, the defect lies outside LibreMerge's implementation.
+
+##### References
+
+- [OpenBSD thread-specific storage implementation](https://github.com/openbsd/src/blob/master/lib/libc/thread/rthread_tls.c)
+- [FreeBSD thread-specific storage implementation](https://github.com/freebsd/freebsd-src/blob/releng/15.1/lib/libthr/thread/thr_spec.c)
+- [Qt 6.11.2 event dispatcher](https://github.com/qt/qtbase/blob/v6.11.2/src/corelib/kernel/qeventdispatcher_glib.cpp)
+- [Qt 6.11.2 thread implementation](https://github.com/qt/qtbase/blob/v6.11.2/src/corelib/thread/qthread_unix.cpp)
+- [GLib 2.88.3 event-handling implementation](https://github.com/GNOME/glib/blob/2.88.3/glib/gmain.c)
+
+##### Guidance for future investigations
+
+To confirm the hypothesis, examine the sequence of function calls with a debugger when GLib emits its first critical warning. A minimal Qt application containing no LibreMerge code could also help establish whether the defect can be reproduced independently.
+
+Preserve these observations so future agents can distinguish this known diagnostic from newly introduced problems. Do not suppress the warnings or modify LibreMerge to compensate for the suspected defect without establishing its cause.
+
 ### Keeping the README in sync
 
 Maintain the BSD notice at the top of `README.md`. Place the programming credit from “Purpose and name” immediately after the main title. Follow it with the introduction to LibreMerge and its independently maintained FreeBSD and OpenBSD ports. Keep installation and usage instructions above technical details and the upstream project link in the explanation of the divider. Keep downstream README edits in the notice. Preserve the visible space before the first horizontal rule (`---`) and the blank line after it.
@@ -168,6 +233,7 @@ Update this file whenever a new project decision is made, an existing decision c
 | Dec 20, 2026 | Published immutable `v1.9.0-bsd.1` at the tested merge. Verified the three packages, both complete source archives, and both checksum files before and after publication. Updated both installation guides and this history for the fast-forward to `main`. | [Release](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/tag/v1.9.0-bsd.1), [BSD installation guide](README.md), [OpenBSD port guide](packaging/openbsd/README.md). |
 | Dec 20, 2026 | Prepared FreeBSD `1.9.0_2` after the first package required Qt 6.12 on machines with Qt 6.11. Build on Quarterly and test the same download on both branches. The 24 installations cover fresh systems and upgrades from `1.7.0_1`, `1.8.0_1` and `1.9.0_1`. | [FreeBSD workflow](.github/workflows/freebsd.yml), [repository selection](packaging/freebsd/ports-branch.sh), [package tests](packaging/freebsd/check-package.sh). |
 | Dec 21, 2026 | Published immutable `v1.9.0-bsd.2` from `7831bf1`. All 24 FreeBSD installations passed. All 18 upgrades kept Qt and the saved appearance setting. On Quarterly, the tests reproduced the startup failure with `1.9.0_1` on all three systems and with `1.8.0_1` on FreeBSD 15.1. OpenBSD 8.0 passed the source, package, and upgrade checks. Its logs showed the same GLib warning about `g_main_context_pop_thread_default` as revision 1. Kept all three OpenBSD downloads unchanged. Verified all seven files before and after publication and updated both guides. | [Release](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/tag/v1.9.0-bsd.2), [tested commit](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/7831bf1fb4130c3116298aa97b31f3090f748966), [FreeBSD tests](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/50691127051), [OpenBSD tests](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/50691125338). |
+| Dec 21, 2026 | Documented the GLib warnings on OpenBSD 8.0, Alfredo’s desktop test, and the hypothesis that Qt and GLib clean up thread-specific information in an unexpected order. | [GLib critical warnings on OpenBSD](#glib-critical-warnings-on-openbsd) |
 
 ## How decisions change the repository
 

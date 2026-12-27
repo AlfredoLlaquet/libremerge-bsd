@@ -208,6 +208,16 @@ public:
 	void addLineDiffToSubstitutionFilters(int side);
 	void copyAllToRight();
 	void copyAllToLeft();
+	/** Merge > Auto Merge enabled (CMergeEditView::OnUpdateAutoMerge):
+	    three panes, nothing modified, not merged yet, the active pane
+	    editable. */
+	bool canAutoMerge() const;
+	/** OnAutoMerge: into the active pane. */
+	void autoMergeActive();
+	/** CMergeDoc::DoAutoMerge, WinMerge's classic path (no merge result
+	    pane): into pane dst, the base being 2 - dst, every difference only
+	    one side changed taken from that side; the conflicts stay. */
+	void autoMerge(int dst);
 	void gotoNextDiff();
 	void gotoPrevDiff();
 	void gotoFirstDiff();
@@ -362,6 +372,12 @@ public:
 	    field's filter is the one in use, and the files are compared again
 	    as upstream does, which hides the lines. */
 	void applyDisplayFilter();
+	/** CMergeDoc::SetDisplayLineFilter: the command line's display filter
+	    (-displayfilter, -fd), set before the comparison hides the lines. */
+	void setDisplayLineFilter(const QString &filter);
+	/** CMergeDoc::SyncDisplayLineFilterUI: the bar shown with that filter
+	    in its field, applied when it reads; the bar's list keeps it out. */
+	void syncDisplayLineFilterUI();
 	/** The filter in use, empty when there is none. */
 	QString displayFilter() const;
 	DisplayFilterBar *displayFilterBarForTest() const { return m_filterBar; }
@@ -471,6 +487,7 @@ private:
 		int endLine = -1;
 		int diff = -1;
 		int wordDiff = -1;
+		int wordDiffCount = 0; ///< the inline differences of its block
 	};
 
 	enum class SaveResult
@@ -503,6 +520,7 @@ private:
 	    is the file's. */
 	void setBlockEol(QTextBlockFormat &format, int side, const QString &eol) const;
 	QString eolGlyph(int side, const QTextBlock &block) const;
+	QString markerEol(int side, const QTextBlock &block) const;
 	void updateEncodingLabels(int side);
 	/** CMergeDoc::OpenDocs' question about files whose lines end
 	    otherwise. */
@@ -526,6 +544,7 @@ private:
 	void updateHeader(int side);
 	void updateHeaderStyles();
 	void gotoDiff(int blockIndex, bool scroll = true);
+	void setCurrentDiff(int blockIndex);
 	int diffScrollLine(int blockIndex) const;
 	void selectDiffAtViewLine(int viewLine);
 	int nextActive(int from, int direction) const;
@@ -666,6 +685,13 @@ private:
 	int m_drawnWordSpans[3] = {};
 	bool m_recordingAlignment = false;
 	QAction *m_actSave = nullptr;
+	QAction *m_actAutoMerge = nullptr;
+	QAction *m_autoMergeSeparator = nullptr;
+	/** CMergeDoc::m_bAutoMerged: merged once, until nothing is left to
+	    undo or the files load again. */
+	bool m_autoMerged = false;
+	void updateAutoMergeAction();
+	void autoMergedUndone();
 	QAction *m_actCopyFromLeft = nullptr;
 	QAction *m_actCopyFromRight = nullptr;
 	QAction *m_actDiffPane = nullptr;

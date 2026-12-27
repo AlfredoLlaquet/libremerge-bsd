@@ -53,6 +53,55 @@
     </message>
 </context>
 <context>
+    <name>AutoMerge</name>
+    <message>
+        <source>Base File</source>
+        <translation>基准文件</translation>
+    </message>
+    <message>
+        <source>Theirs File</source>
+        <translation>他们的文件</translation>
+    </message>
+    <message>
+        <source>Mine File</source>
+        <translation>我的文件</translation>
+    </message>
+    <message>
+        <source>Pane roles: Left=%1, Middle=%2, Right=%3</source>
+        <translation>窗格角色: 左侧=%1, 中间=%2, 右侧=%3</translation>
+    </message>
+    <message>
+        <source>Codepage change merged.</source>
+        <translation>代码页的变更已被合并。</translation>
+    </message>
+    <message>
+        <source>Codepage changes are conflicting.</source>
+        <translation>代码页的变更存在冲突。</translation>
+    </message>
+    <message>
+        <source>EOL change merged.</source>
+        <translation>换行符的变更已被合并。</translation>
+    </message>
+    <message>
+        <source>EOL changes are conflicting.</source>
+        <translation>换行符的变更存在冲突。</translation>
+    </message>
+    <message>
+        <source>Automatic merge completed.
+
+%1
+
+Automatic merges: %2
+Unresolved conflicts: %3</source>
+        <translation>自动合并完成.
+
+%1
+
+自动合并数量: %2
+未解决冲突数量: %3</translation>
+    </message>
+</context>
+<context>
     <name>ComparisonResultFilterDialog</name>
     <message>
         <source>Filter by Comparison Result</source>
@@ -254,6 +303,11 @@
         <translation>全部复制到左侧</translation>
     </message>
     <message>
+        <source>Auto Merge</source>
+        <translatorcomment>After WinMerge&apos;s &quot;\nAuto Merge (Ctrl+Alt+M)&quot;.</translatorcomment>
+        <translation>自动合并</translation>
+    </message>
+    <message>
         <source>Undo</source>
         <translatorcomment>After WinMerge&apos;s &quot;&amp;Undo&quot;.</translatorcomment>
         <translation>撤销</translation>
@@ -394,6 +448,10 @@
         <translation>
             <numerusform>找到 %n 处差异</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>, Word Diff. %1 of %2</source>
+        <translation>，单词差异 %1 / %2</translation>
     </message>
     <message>
         <source>  • unsaved changes</source>
@@ -1695,6 +1753,22 @@ File may be read-only.</source>
         <translation>查找上一个(&amp;P)</translation>
     </message>
     <message>
+        <source>&amp;Mark All</source>
+        <translation>标记所有(&amp;M)</translation>
+    </message>
+    <message>
+        <source>Mark All with Marker &amp;2</source>
+        <translation>用标记 2 标识所有(&amp;2)</translation>
+    </message>
+    <message>
+        <source>Mark All with Marker &amp;3</source>
+        <translation>用标记 3 标识所有(&amp;3)</translation>
+    </message>
+    <message>
+        <source>Clear &amp;Highlights</source>
+        <translation>清除高亮(&amp;H)</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
@@ -1874,11 +1948,6 @@ File may be read-only.</source>
         <translation>使用外部编辑器(&amp;E)</translation>
     </message>
     <message>
-        <source>Copy %1 to %2</source>
-        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
-        <translation>将%1复制到%2</translation>
-    </message>
-    <message>
         <source>Delete %1</source>
         <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
         <translation>删除%1</translation>
@@ -1966,6 +2035,94 @@ Click Allow to give it, or pick a folder above it.</source>
     <message>
         <source>Error backing up file</source>
         <translation>备份文件时出错</translation>
+    </message>
+    <message>
+        <source>Left to Middle (%1)</source>
+        <translation>左侧到中间 (%1)</translation>
+    </message>
+    <message>
+        <source>Left to Middle (%1 of %2)</source>
+        <translation>左侧到中间 (%1 / %2)</translation>
+    </message>
+    <message>
+        <source>Left to Right (%1)</source>
+        <translation>左侧到右侧 (%1)</translation>
+    </message>
+    <message>
+        <source>Left to Right (%1 of %2)</source>
+        <translation>左侧到右侧 (%1 / %2)</translation>
+    </message>
+    <message>
+        <source>Left to... (%1)</source>
+        <translation>左侧到... (%1)</translation>
+    </message>
+    <message>
+        <source>Left to... (%1 of %2)</source>
+        <translation>左侧到... (%1 / %2)</translation>
+    </message>
+    <message>
+        <source>Middle to Left (%1)</source>
+        <translation>中间到左侧 (%1)</translation>
+    </message>
+    <message>
+        <source>Middle to Left (%1 of %2)</source>
+        <translation>中间到左侧 (%1 / %2)</translation>
+    </message>
+    <message>
+        <source>Middle to Right (%1)</source>
+        <translation>中间到右侧 (%1)</translation>
+    </message>
+    <message>
+        <source>Middle to Right (%1 of %2)</source>
+        <translation>中间到右侧 (%1 / %2)</translation>
+    </message>
+    <message>
+        <source>Middle to... (%1)</source>
+        <translation>中间到... (%1)</translation>
+    </message>
+    <message>
+        <source>Middle to... (%1 of %2)</source>
+        <translation>中间到... (%1 / %2)</translation>
+    </message>
+    <message>
+        <source>Right to Middle (%1)</source>
+        <translation>右侧到中间 (%1)</translation>
+    </message>
+    <message>
+        <source>Right to Middle (%1 of %2)</source>
+        <translation>右侧到中间 (%1 / %2)</translation>
+    </message>
+    <message>
+        <source>Right to Left (%1)</source>
+        <translation>右侧到左侧 (%1)</translation>
+    </message>
+    <message>
+        <source>Right to Left (%1 of %2)</source>
+        <translation>右侧到左侧 (%1 / %2)</translation>
+    </message>
+    <message>
+        <source>Right to... (%1)</source>
+        <translation>右侧到... (%1)</translation>
+    </message>
+    <message>
+        <source>Right to... (%1 of %2)</source>
+        <translation>右侧到... (%1 / %2)</translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>复制(&amp;C)</translation>
+    </message>
+    <message>
+        <source>Left Side - Select Destination Folder:</source>
+        <translation>左侧 - 请选择目标文件夹：</translation>
+    </message>
+    <message>
+        <source>Middle Side - Select Destination Folder:</source>
+        <translation>中间 - 请选择目标文件夹：</translation>
+    </message>
+    <message>
+        <source>Right Side - Select Destination Folder:</source>
+        <translation>右侧 - 请选择目标文件夹：</translation>
     </message>
     <message numerus="yes">
         <source>Move %n item(s) to the Trash?</source>
@@ -2879,6 +3036,11 @@ Click Allow to give it, or pick a folder above it.</source>
         <source>Copy All to Left</source>
         <translatorcomment>After WinMerge&apos;s &quot;\nCopy All to Left&quot;.</translatorcomment>
         <translation>全部复制到左侧</translation>
+    </message>
+    <message>
+        <source>Auto Merge</source>
+        <translatorcomment>After WinMerge&apos;s &quot;\nAuto Merge (Ctrl+Alt+M)&quot;.</translatorcomment>
+        <translation>自动合并</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -3876,6 +4038,11 @@ Click Allow to give it, or pick a folder above it.</source>
         <translation>全部复制到左侧(&amp;B)</translation>
     </message>
     <message>
+        <source>A&amp;uto Merge</source>
+        <translatorcomment>After WinMerge&apos;s &quot;A&amp;uto Merge\tCtrl+Alt+M&quot; (&quot;自动合并(&amp;U)&quot; there), with the M: the U is &quot;当前差异(&amp;U)&quot;&apos;s.</translatorcomment>
+        <translation>自动合并(&amp;M)</translation>
+    </message>
+    <message>
         <source>S&amp;wap Panes</source>
         <translatorcomment>Changed in a native speaker&apos;s review; WinMerge&apos;s is &quot;交换左右窗格(&amp;A)&quot;.</translatorcomment>
         <translation>交换窗格(&amp;W)</translation>
@@ -4685,6 +4852,10 @@ Checking binary identity...</source>
         <translation>无</translation>
     </message>
     <message>
+        <source>&amp;Hatch deleted lines</source>
+        <translation>删除行显示斜纹(&amp;H)</translation>
+    </message>
+    <message>
         <source>View &amp;Settings...</source>
         <translation>查看设置(&amp;S)...</translation>
     </message>
@@ -5136,10 +5307,6 @@ Checking binary identity...</source>
         <translation>边缘：</translation>
     </message>
     <message>
-        <source>Search Marker:</source>
-        <translation>搜索标记：</translation>
-    </message>
-    <message>
         <source>User Defined Marker 1:</source>
         <translation>用户定义的标记1：</translation>
     </message>
@@ -5389,6 +5556,18 @@ Checking binary identity...</source>
         <source>W&amp;ord break characters:</source>
         <translatorcomment>After WinMerge&apos;s &quot;W&amp;ord break characters:&quot;.</translatorcomment>
         <translation>单词分隔字符(&amp;O)：</translation>
+    </message>
+    <message>
+        <source>&amp;SQL dialect:</source>
+        <translation>SQL 方言(&amp;S)：</translation>
+    </message>
+    <message>
+        <source>Find Highlight:</source>
+        <translation>查找高亮：</translation>
+    </message>
+    <message>
+        <source>Double Click Highlight:</source>
+        <translation>双击高亮：</translation>
     </message>
     <message>
         <source>Items saved to or restored from the project file:</source>
@@ -6147,6 +6326,11 @@ Click Allow to let it open the folder shown, or pick a folder above it.</source>
         <translation>全部复制到左侧</translation>
     </message>
     <message>
+        <source>Auto Merge</source>
+        <translatorcomment>After WinMerge&apos;s &quot;\nAuto Merge (Ctrl+Alt+M)&quot;.</translatorcomment>
+        <translation>自动合并</translation>
+    </message>
+    <message>
         <source>Undo</source>
         <translatorcomment>After WinMerge&apos;s &quot;&amp;Undo&quot;.</translatorcomment>
         <translation>撤销</translation>
@@ -6234,6 +6418,10 @@ Click Allow to let it open the folder shown, or pick a folder above it.</source>
         <translation>全部重置(&amp;R)</translation>
     </message>
     <message>
+        <source>E&amp;xclude This Column from Alignment</source>
+        <translation>对齐时排除该列(&amp;X)</translation>
+    </message>
+    <message>
         <source>&amp;Filter by This Column</source>
         <translation>按该列过滤(&amp;F)</translation>
     </message>
@@ -6272,6 +6460,10 @@ Click Allow to let it open the folder shown, or pick a folder above it.</source>
         <translation>
             <numerusform>找到 %n 处差异</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>, Word Diff. %1 of %2</source>
+        <translation>，单词差异 %1 / %2</translation>
     </message>
     <message>
         <source>tab</source>

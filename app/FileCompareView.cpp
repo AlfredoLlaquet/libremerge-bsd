@@ -2,6 +2,7 @@
 #include "pch.h"
 
 #include "FileCompareView.h"
+#include "AutoMerge.h"
 
 #include "BinaryFiles.h"
 #include "FilepathEdit.h"
@@ -425,6 +426,10 @@ protected:
 	int lineToDiff(int line) const;
 	int nextSignificantDiffFromLine(int line) const;
 	int prevSignificantDiffFromLine(int line) const;
+	int nextSignificantDiff(int blockIndex) const;
+	int prevSignificantDiff(int blockIndex) const;
+	int firstSignificantDiff() const;
+	int lastSignificantDiff() const;
 	std::vector<WordDiff> wordDiffsInBlock(int blockIndex, bool ignoreDiffOptions) const;
 	std::vector<WordDiff> wordDiffsInRange(const int begin[3], const int end[3],
 		bool ignoreDiffOptions) const;
@@ -506,8 +511,12 @@ class FileCompareView::LineDiffSelection : public PaneLines
 {
 public:
 	LineDiffSelection(FileCompareView &view, int pane);
-	/** False when there is none to select. */
-	bool compute(bool reversed);
+	/** The inline difference to select, its block's diff -1 when there is
+	    none; m_curWordDiff is the caller's to set. */
+	CurrentWordDiff compute(bool reversed);
+	/** The inline difference F4 selected, while the pane's selection is
+	    still it. */
+	bool takeCurrent();
 	void select();
 	QString selectedText(int side) const;
 
@@ -665,6 +674,34 @@ int FileCompareView::PaneLines::prevSignificantDiffFromLine(int line) const
 		if (significant(b) && m_blocks[b].viewEnd <= line)
 			return b;
 	return -1;
+}
+
+/** DiffList::NextSignificantDiff and the others: by the differences that
+    count, -1 past the last one. */
+int FileCompareView::PaneLines::nextSignificantDiff(int blockIndex) const
+{
+	for (int b = blockIndex + 1; b < static_cast<int>(m_blocks.size()); ++b)
+		if (significant(b))
+			return b;
+	return -1;
+}
+
+int FileCompareView::PaneLines::prevSignificantDiff(int blockIndex) const
+{
+	for (int b = blockIndex - 1; b >= 0; --b)
+		if (significant(b))
+			return b;
+	return -1;
+}
+
+int FileCompareView::PaneLines::firstSignificantDiff() const
+{
+	return nextSignificantDiff(-1);
+}
+
+int FileCompareView::PaneLines::lastSignificantDiff() const
+{
+	return prevSignificantDiff(static_cast<int>(m_blocks.size()));
 }
 
 /** CMergeEditView::GetSelectedDiffs: the differences from the one the
@@ -1480,7 +1517,7 @@ void FileCompareView::SelectionCopy::mergeInPlace(int firstDiff, int lastDiff)
 	m_view.refreshSideMaps(m_dst);
 	m_view.setSideModified(m_dst, true);
 	m_view.applyHiddenLines();
-	m_view.m_current = -1;
+	m_view.setCurrentDiff(-1);
 	resetTargetCursor();
 	m_view.applyHighlights();
 	m_view.updateStatus();
@@ -1555,11 +1592,12 @@ FileCompareView::LineDiffSelection::LineDiffSelection(FileCompareView &view, int
 {
 }
 
-bool FileCompareView::LineDiffSelection::compute(bool reversed)
+FileCompareView::CurrentWordDiff FileCompareView::LineDiffSelection::compute(bool reversed)
 {
+	CurrentWordDiff result;
 	const int blockCount = static_cast<int>(m_blocks.size());
 	if (blockCount == 0 || m_view.m_diffStale)
-		return false;
+		return result;
 
 	const QTextCursor cursor = m_view.m_panes[m_pane]->textCursor();
 	const QTextDocument *doc = cursor.document();
@@ -1572,6 +1610,9 @@ bool FileCompareView::LineDiffSelection::compute(bool reversed)
 	int nWordDiff = 0;
 	std::vector<WordDiff> worddiffs;
 	int nDiff = lineToDiff(ptStart.y);
+	// (an ignored difference is not gone through)
+	if (nDiff != -1 && !significant(nDiff))
+		nDiff = -1;
 	if (nDiff != -1)
 		worddiffs = wordDiffsInBlock(nDiff, false);
 
@@ -1629,35 +1670,28 @@ bool FileCompareView::LineDiffSelection::compute(bool reversed)
 	}
 
 	// or the next difference's first one, the previous one's last; from a
-	// line of no difference, the one after or before it (GetNextDiff,
-	// GetPrevDiff), round the file
+	// line of no difference or of an ignored one, the one after or before
+	// it; round the file, by the differences that count, and none when
+	// none does
 	if (worddiffs.empty())
 	{
 		nDiff = lineToDiff(ptStart.y);
-		if (nDiff != -1)
+		if (!reversed)
 		{
-			nDiff = (nDiff + (reversed ? blockCount - 1 : 1)) % blockCount;
-		}
-		else if (!reversed)
-		{
-			nDiff = 0;
-			for (int b = 0; b < blockCount; ++b)
-				if (m_blocks[b].viewBegin >= ptStart.y)
-				{
-					nDiff = b;
-					break;
-				}
+			nDiff = nDiff == -1 || !significant(nDiff)
+				? nextSignificantDiffFromLine(ptStart.y) : nextSignificantDiff(nDiff);
+			if (nDiff == -1)
+				nDiff = firstSignificantDiff();
 		}
 		else
 		{
-			nDiff = blockCount - 1;
-			for (int b = blockCount - 1; b >= 0; --b)
-				if (m_blocks[b].viewEnd <= ptStart.y)
-				{
-					nDiff = b;
-					break;
-				}
+			nDiff = nDiff == -1 || !significant(nDiff)
+				? prevSignificantDiffFromLine(ptStart.y) : prevSignificantDiff(nDiff);
+			if (nDiff == -1)
+				nDiff = lastSignificantDiff();
 		}
+		if (nDiff == -1)
+			return result;
 		worddiffs = wordDiffsInBlock(nDiff, false);
 		nWordDiff = reversed ? static_cast<int>(worddiffs.size()) - 1 : 0;
 		// none in it: its first line
@@ -1680,14 +1714,39 @@ bool FileCompareView::LineDiffSelection::compute(bool reversed)
 			m_second[side] = worddiffs[nWordDiff].end[side];
 		}
 
-	CurrentWordDiff &current = m_view.m_curWordDiff;
-	current.pane = m_pane;
-	current.startChar = m_first[m_pane].x;
-	current.startLine = m_first[m_pane].y;
-	current.endChar = m_second[m_pane].x;
-	current.endLine = m_second[m_pane].y;
-	current.diff = nDiff;
-	current.wordDiff = nWordDiff;
+	result.pane = m_pane;
+	result.startChar = m_first[m_pane].x;
+	result.startLine = m_first[m_pane].y;
+	result.endChar = m_second[m_pane].x;
+	result.endLine = m_second[m_pane].y;
+	result.diff = nDiff;
+	result.wordDiff = nWordDiff;
+	result.wordDiffCount = static_cast<int>(worddiffs.size());
+	return result;
+}
+
+/** CMergeDoc::AddToSubstitutionFilters: the inline difference already
+    selected, without moving on to the next one. */
+bool FileCompareView::LineDiffSelection::takeCurrent()
+{
+	const CurrentWordDiff &current = m_view.m_curWordDiff;
+	const QTextCursor cursor = m_view.m_panes[m_pane]->textCursor();
+	if (!cursor.hasSelection() || current.diff < 0
+		|| current.diff >= static_cast<int>(m_blocks.size()) || current.wordDiff < 0)
+		return false;
+	const QTextDocument *doc = cursor.document();
+	const auto [startX, startY] = viewPointOf(doc, cursor.selectionStart());
+	const auto [endX, endY] = viewPointOf(doc, cursor.selectionEnd());
+	if (!equalCurrentWordDiff(m_pane, Point{ startX, startY }, Point{ endX, endY }))
+		return false;
+	const std::vector<WordDiff> worddiffs = wordDiffsInBlock(current.diff, false);
+	if (current.wordDiff >= static_cast<int>(worddiffs.size()))
+		return false;
+	for (int side = 0; side < m_view.m_paneCount; ++side)
+	{
+		m_first[side] = worddiffs[current.wordDiff].begin[side];
+		m_second[side] = worddiffs[current.wordDiff].end[side];
+	}
 	return true;
 }
 
@@ -1788,6 +1847,12 @@ FileCompareView::FileCompareView(QWidget *parent)
 		QKeySequence(), [this]() { copyAllToRight(); });
 	addToolAction(lm::Icon::CopyAllLeft, tr("Copy All to Left"),
 		QKeySequence(), [this]() { copyAllToLeft(); });
+	// WinMerge's ID_AUTO_MERGE, in its 3-way toolbars only
+	m_autoMergeSeparator = toolbar->addSeparator();
+	m_actAutoMerge = addToolAction(lm::Icon::AutoMerge, tr("Auto Merge"),
+		QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_M), [this]() { autoMergeActive(); });
+	m_autoMergeSeparator->setVisible(false);
+	m_actAutoMerge->setVisible(false);
 	toolbar->addSeparator();
 	addToolAction(lm::Icon::Undo, tr("Undo"), QKeySequence(QKeySequence::Undo),
 		[this]() { undoActive(); });
@@ -2158,6 +2223,8 @@ bool FileCompareView::compare(const QStringList &paths, QString *error)
 	}
 	m_paneCount = paths.size();
 	m_locationPane->setPaneCount(m_paneCount);
+	m_autoMergeSeparator->setVisible(m_paneCount == 3);
+	m_actAutoMerge->setVisible(m_paneCount == 3);
 	for (int i = 0; i < 3; ++i)
 	{
 		const bool visible = i < m_paneCount;
@@ -2196,7 +2263,7 @@ bool FileCompareView::compare(const QStringList &paths, QString *error)
 	if (!runDiff(error))
 		return false;
 	// like WinMerge, open with no difference selected
-	m_current = -1;
+	setCurrentDiff(-1);
 	applyHighlights();
 	updateStatus();
 	updateHeaderStyles();
@@ -2209,6 +2276,8 @@ void FileCompareView::startBlank()
 {
 	m_paneCount = 2;
 	m_locationPane->setPaneCount(m_paneCount);
+	m_autoMergeSeparator->setVisible(false);
+	m_actAutoMerge->setVisible(false);
 	for (int i = 0; i < 3; ++i)
 	{
 		const bool visible = i < m_paneCount;
@@ -2230,7 +2299,7 @@ void FileCompareView::startBlank()
 
 	QString error;
 	runDiff(&error);
-	m_current = -1;
+	setCurrentDiff(-1);
 	applyHighlights();
 	updateStatus();
 	updateHeaderStyles();
@@ -2490,6 +2559,13 @@ QString FileCompareView::eolGlyph(int side, const QTextBlock &block) const
 	return QString(QChar(0xA4));
 }
 
+/** GetTextBufferEol for the markers: a line's own break, none on a ghost
+    line, which upstream's buffer gives none. */
+QString FileCompareView::markerEol(int side, const QTextBlock &block) const
+{
+	return isGhostBlock(block) ? QString() : lineEol(side, block);
+}
+
 QString FileCompareView::eolGlyphForTest(int side, int viewLine) const
 {
 	return eolGlyph(side, m_panes[side]->document()->findBlockByNumber(viewLine));
@@ -2508,6 +2584,8 @@ void FileCompareView::refreshViewOptions()
 				[this, side](const QTextBlock &block) { return eolGlyph(side, block); });
 		else
 			m_panes[side]->setEolGlyphs({});
+		m_panes[side]->setLineEols(
+			[this, side](const QTextBlock &block) { return markerEol(side, block); });
 		// the diff pane shows them too, in Qt's own glyphs
 		QTextOption option = m_diffPaneEdits[side]->document()->defaultTextOption();
 		QTextOption::Flags flags = option.flags();
@@ -3157,6 +3235,10 @@ void FileCompareView::tagLastCommand(int side, bool alignment,
     were rebuilt wholesale and nothing on the stacks matches them. */
 void FileCompareView::resetUndoHistory()
 {
+	// nothing to undo, nothing auto-merged; LibreMerge: the files loaded
+	// again too, where upstream's flag outlives a reload (OnFileReload)
+	// and leaves Auto Merge disabled in that window for good
+	m_autoMerged = false;
 	m_syncing = true;
 	for (int side = 0; side < m_paneCount; ++side)
 	{
@@ -3726,6 +3808,10 @@ void FileCompareView::updateStatus()
 			text = index > 0
 				? tr("Difference %1 of %2").arg(index).arg(m_diffCount)
 				: tr("%n difference(s) found", nullptr, m_diffCount);
+		// the inline difference F4 selected in the current one
+		if (index > 0 && m_curWordDiff.wordDiff >= 0 && m_curWordDiff.wordDiffCount > 0)
+			text += tr(", Word Diff. %1 of %2").arg(m_curWordDiff.wordDiff + 1)
+				.arg(m_curWordDiff.wordDiffCount);
 	}
 	bool modified = false;
 	for (int side = 0; side < m_paneCount; ++side)
@@ -3733,6 +3819,7 @@ void FileCompareView::updateStatus()
 	if (modified)
 		text += tr("  \xE2\x80\xA2 unsaved changes");
 	m_status->setText(text);
+	updateAutoMergeAction();
 }
 
 void FileCompareView::updatePaneStatus(int side)
@@ -3971,6 +4058,8 @@ void FileCompareView::applyTheme()
 	for (int i = 0; i < 3; ++i)
 	{
 		m_panes[i]->setPalette(pal);
+		// RefreshOptions: the panes' ghost lines, not the diff pane's
+		m_panes[i]->setGhostLineStyle(lm::diffColors().deletedLineStyle);
 		m_diffPaneEdits[i]->setPalette(pal);
 		m_posLabels[i]->setStyleSheet(statusStyle);
 		m_encLabels[i]->setStyleSheet(statusStyle);
@@ -3994,6 +4083,7 @@ void FileCompareView::applyTheme()
 
 void FileCompareView::updateHeaderStyles()
 {
+	updateAutoMergeAction();
 	for (int i = 0; i < 3; ++i)
 		m_headers[i]->setActive(i == m_activePane);
 }
@@ -4129,11 +4219,24 @@ int FileCompareView::nextActive(int from, int direction) const
 	return -1;
 }
 
+/** CMergeDoc::SetCurrentDiff: another current difference drops the inline
+    one F4 selected, which the status bar tells. */
+void FileCompareView::setCurrentDiff(int blockIndex)
+{
+	const int old = m_current;
+	m_current = blockIndex;
+	if (old != m_current)
+	{
+		m_curWordDiff = CurrentWordDiff();
+		m_curWordDiff.diff = m_current;
+	}
+}
+
 void FileCompareView::gotoDiff(int blockIndex, bool scroll)
 {
 	if (blockIndex < 0 || blockIndex >= static_cast<int>(m_blocks.size()))
 		return;
-	m_current = blockIndex;
+	setCurrentDiff(blockIndex);
 	// judged from where the panes are, applied after the cursor moves and
 	// over its own scroll: a pane not sized yet (a comparison just opened)
 	// would keep the scroll that brought the cursor into a line or two
@@ -4235,7 +4338,7 @@ void FileCompareView::deselectDiffIfCursorNotInCurrentDiff(int side)
 	const int line = m_panes[side]->textCursor().blockNumber();
 	if (line >= m_blocks[m_current].viewBegin && line <= m_blocks[m_current].viewEnd)
 		return;
-	m_current = -1;
+	setCurrentDiff(-1);
 	applyHighlights();
 	updateStatus();
 }
@@ -4372,7 +4475,7 @@ bool FileCompareView::reload(QString *error)
 	suggestIgnoreEol();
 	QString diffError;
 	const bool compared = runDiff(&diffError);
-	m_current = -1;
+	setCurrentDiff(-1);
 	applyHighlights();
 	updateStatus();
 	updateHeaderStyles();
@@ -4408,7 +4511,7 @@ void FileCompareView::recompare()
 	QString error;
 	if (!runDiff(&error))
 		return;
-	m_current = -1;
+	setCurrentDiff(-1);
 	applyHighlights();
 	updateStatus();
 }
@@ -4595,12 +4698,22 @@ void FileCompareView::selectLineDiff(bool reversed)
 		return;
 	rescanIfMerged();
 	LineDiffSelection selection(*this, m_activePane);
-	if (!selection.compute(reversed))
+	const CurrentWordDiff found = selection.compute(reversed);
+	if (found.diff == -1)
 	{
+		m_curWordDiff = found;
+		updateStatus();
 		lm::showInformation(this, tr("No differences found to select"));
 		return;
 	}
+	// the difference F4 went into becomes the current one (SelectDiff,
+	// scrolled to, no text selected), and the inline difference is
+	// selected over the cursors that put at its first line
+	if (found.diff != m_current)
+		gotoDiff(found.diff);
+	m_curWordDiff = found;
 	selection.select();
+	updateStatus();
 }
 
 /** LibreMerge: line filters are switched on, as the substitution filters
@@ -4644,10 +4757,20 @@ void FileCompareView::addLineDiffToSubstitutionFilters(int side)
 		return;
 	rescanIfMerged();
 	LineDiffSelection selection(*this, side);
-	if (!selection.compute(false))
+	if (!selection.takeCurrent())
 	{
-		lm::showInformation(this, tr("No differences found to add as substitution filter"));
-		return;
+		const CurrentWordDiff found = selection.compute(false);
+		if (found.diff == -1)
+		{
+			lm::showInformation(this, tr("No differences found to add as substitution filter"));
+			return;
+		}
+		// the status kept in step, the current difference left as it is
+		if (found.diff == m_current)
+		{
+			m_curWordDiff = found;
+			updateStatus();
+		}
 	}
 	selection.select();
 	const QString left = selection.selectedText(0);
@@ -4732,7 +4855,7 @@ void FileCompareView::copyCurrentDiff(int sourceSide, int targetSide, bool advan
 	// with no current difference, the one the cursor is in, and none when
 	// it is in none
 	if (m_current < 0)
-		m_current = activeDiffAtLine(m_panes[m_activePane]->textCursor().blockNumber());
+		setCurrentDiff(activeDiffAtLine(m_panes[m_activePane]->textCursor().blockNumber()));
 	if (m_current < 0 || m_current >= static_cast<int>(m_blocks.size()))
 		return;
 	if (m_blocks[m_current].trivial || m_blocks[m_current].resolved)
@@ -4766,7 +4889,7 @@ void FileCompareView::copyCurrentDiff(int sourceSide, int targetSide, bool advan
 		}
 	}
 	// like WinMerge's plain copy: stay on the merged spot
-	m_current = -1;
+	setCurrentDiff(-1);
 	for (int side = 0; side < m_paneCount; ++side)
 	{
 		QTextCursor cursor(m_panes[side]->document()->findBlockByNumber(
@@ -4814,12 +4937,130 @@ void FileCompareView::copyAllFrom(int sourceSide, int targetSide)
 	refreshSideMaps(target);
 	setSideModified(target, true);
 	applyHiddenLines();
-	m_current = -1;
+	setCurrentDiff(-1);
 	applyHighlights();
 	updateStatus();
 	// CopyMultipleList's FlushAndRescan tells when the files are now
 	// identical
 	emit rescanned();
+}
+
+bool FileCompareView::canAutoMerge() const
+{
+	return m_paneCount == 3 && !isModified() && !m_autoMerged
+		&& m_activePane >= 0 && m_activePane < 3 && !m_readOnly[m_activePane];
+}
+
+void FileCompareView::updateAutoMergeAction()
+{
+	if (m_actAutoMerge != nullptr)
+		m_actAutoMerge->setEnabled(canAutoMerge());
+}
+
+void FileCompareView::autoMergeActive()
+{
+	if (canAutoMerge())
+		autoMerge(m_activePane);
+}
+
+void FileCompareView::autoMerge(int dst)
+{
+	using lm::automerge::Result;
+	if (m_paneCount < 3 || dst < 0 || dst > 2)
+		return;
+	if (m_diffStale)
+		recompare();
+	rescanIfMerged();
+	const int base = 2 - dst;
+	// LibreMerge: a read-only destination takes nothing, its encoding and
+	// line endings included, as upstream's image path has it
+	// (CopyDiff3Way); its text path copies into the buffer that refuses
+	// the edits and reports merges that did not happen
+	if (m_readOnly[dst])
+	{
+		int conflicts = 0;
+		for (const Block &block : m_blocks)
+			if (block.op == OP_DIFF && !block.trivial)
+				++conflicts;
+		lm::automerge::reportCompleted(this, base, 0, conflicts);
+		return;
+	}
+
+	// the encoding and the line ending style (DoMergeValue), neither
+	// marked modified nor undoable, as upstream's setEncoding and
+	// SetCRLFMode
+	const auto encoding = [this](int side) {
+		return std::make_tuple(m_sides[side].unicoding, m_sides[side].codepage, m_sides[side].bom);
+	};
+	const auto [encodingResult, mergedEncoding] =
+		lm::automerge::mergeValue(encoding(0), encoding(1), encoding(2), dst);
+	if (encodingResult == Result::Merged)
+	{
+		std::tie(m_sides[dst].unicoding, m_sides[dst].codepage, m_sides[dst].bom) = mergedEncoding;
+		updateEncodingLabels(dst);
+	}
+	lm::automerge::reportEncodingMerge(this, encodingResult);
+	// (a file whose lines end in more than one way is a style of its own)
+	const auto eolStyle = [this](int side) {
+		return std::make_pair(m_sides[side].eol, m_sides[side].mixedEol);
+	};
+	const auto [eolResult, mergedEol] =
+		lm::automerge::mergeValue(eolStyle(0), eolStyle(1), eolStyle(2), dst);
+	if (eolResult == Result::Merged)
+	{
+		m_sides[dst].eol = mergedEol.first;
+		m_sides[dst].mixedEol = mergedEol.second;
+		updateEncodingLabels(dst);
+	}
+	lm::automerge::reportEolMerge(this, eolResult);
+
+	// the destination's cursor, at its line's start, back on that line
+	// afterwards
+	const int cursorReal = realLineOfView(dst, m_panes[dst]->textCursor().blockNumber());
+	// bottom up, one undoable step; with no hidden-lines refusal, as
+	// ListCopy has none
+	int merged = 0;
+	int conflicts = 0;
+	for (int b = static_cast<int>(m_blocks.size()) - 1; b >= 0; --b)
+	{
+		const Block &block = m_blocks[b];
+		if (block.trivial || block.resolved)
+			continue;
+		const int source = lm::automerge::mergeableSource(block.op, dst);
+		if (source >= 0)
+		{
+			applyBlockCopy(b, source, dst, merged > 0);
+			++merged;
+		}
+		if (block.op == OP_DIFF)
+			++conflicts;
+	}
+	if (merged > 0)
+	{
+		refreshSideMaps(dst);
+		setSideModified(dst, true);
+		applyHiddenLines();
+		// FlushAndRescan
+		recompare();
+		if (cursorReal >= 0 && cursorReal < static_cast<int>(m_realToView[dst].size()))
+		{
+			m_syncing = true;
+			m_panes[dst]->setTextCursor(QTextCursor(
+				m_panes[dst]->document()->findBlockByNumber(m_realToView[dst][cursorReal])));
+			m_syncing = false;
+		}
+		m_autoMerged = true;
+		emit rescanned();
+	}
+	// FirstSignificant3wayDiff(THREEWAYDIFFTYPE_CONFLICT)
+	for (int b = 0; b < static_cast<int>(m_blocks.size()); ++b)
+		if (m_blocks[b].op == OP_DIFF && !m_blocks[b].trivial)
+		{
+			gotoDiff(b);
+			break;
+		}
+	updateAutoMergeAction();
+	lm::automerge::reportCompleted(this, base, merged, conflicts);
 }
 
 void FileCompareView::gotoFirstDiff()
@@ -5046,9 +5287,22 @@ void FileCompareView::undoActive()
 			m_diffStale = true;
 			updateStatus();
 		}
+		autoMergedUndone();
 		return;
 	}
 	m_panes[m_activePane]->undo();
+	autoMergedUndone();
+}
+
+/** OnEditUndo's end: with nothing left to undo, Auto Merge again. */
+void FileCompareView::autoMergedUndone()
+{
+	for (const UndoRef &ref : m_undoOrder)
+		if (!ref.alignment && ref.side < m_paneCount
+			&& m_panes[ref.side]->document()->isUndoAvailable())
+			return;
+	m_autoMerged = false;
+	updateAutoMergeAction();
 }
 
 void FileCompareView::redoActive()
@@ -5480,6 +5734,23 @@ void FileCompareView::applyDisplayFilter()
 	recompare();
 	m_panes[qBound(0, m_activePane, m_paneCount - 1)]->setFocus();
 	QGuiApplication::restoreOverrideCursor();
+}
+
+void FileCompareView::setDisplayLineFilter(const QString &filter)
+{
+	m_displayFilter->SetStringOrExpression(filter.toStdString());
+}
+
+void FileCompareView::syncDisplayLineFilterUI()
+{
+	ensureFilterBar();
+	const QString filter = displayFilter();
+	m_filterBar->setFilterText(filter);
+	// CBN_EDITCHANGE: the field checked and no longer applied
+	m_filterBar->setFilterApplied(false);
+	if (!filter.isEmpty()
+		&& m_displayFilter->GetFilterExpression().errorCode == FILTER_ERROR_NO_ERROR)
+		m_filterBar->setFilterApplied(true);
 }
 
 void FileCompareView::addToDisplayFilter(const QString &text)

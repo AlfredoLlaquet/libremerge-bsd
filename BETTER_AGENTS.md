@@ -52,6 +52,12 @@ The commented original must match the upstream revision currently used by this f
 
 ## Following LibreMerge releases
 
+### Release in progress for 1.10.0
+
+The candidate for `v1.10.0-bsd.1` combines the BSD changes at `e397364` with upstream `6847f0f`. The source review is complete. Native builds, tests, installation and upgrade checks are pending. Start both release workflows on this merge and record their links here. Investigate any failures before publishing. Check the three packages, two source archives and both checksum files against the tested commit, then publish the immutable release. Update both installation guides and fast-forward the default branch after publication.
+
+### Release procedure
+
 Keep changes on the long-lived working branch until the implementation is verified. For a release, build the packages on GitHub, verify them, publish the tested commit and its assets as an immutable release, then update the public download links on the working branch. Only when Alfredo authorizes promotion, confirm that `main` is an ancestor of the working branch and fast-forward `main` without forcing the change. Verify both branch tips, the tag and any intervening documentation changes. Keep the working branch.
 
 1. Use `origin` for this fork and `upstream` for `iagodpassos/libremerge`. For each new stable LibreMerge release, fetch its tag and merge it into the fork. Resolve conflicts here and review which BSD patches are still needed.
@@ -193,7 +199,7 @@ Take the two tested FreeBSD packages, the complete FreeBSD source archive and `S
 
 For an authorized immutable release, check that release immutability is enabled, tag the tested commit, and create a draft release. Attach the three tested packages, both complete source archives, and both checksum files. Verify the draft assets against the tested downloads before publishing. Then check that the public README links download the same bytes, the tag resolves to the tested commit, and GitHub shows **Immutable**.
 
-For the FreeBSD-only correction in `v1.9.0-bsd.2`, keep the published OpenBSD 8.0 package, its source archive and its checksum file byte for byte from `v1.9.0-bsd.1`. Recheck OpenBSD on the same candidate because the two systems share the installed program tests. Do not replace an unchanged OpenBSD version with a second build that has different checksums.
+When only the FreeBSD package changes, reuse the published OpenBSD package, source archive and checksum file from the same upstream version. Recheck both platforms when the installed program tests change. Do not replace an unchanged OpenBSD version with a second build that has different checksums.
 
 A ports maintainer can independently keep a recipe and checksum in the FreeBSD Ports Collection and fetch a tagged source archive from this fork. The FreeBSD Project decides on inclusion and can mirror the source archive and distribute binary packages.
 
@@ -234,10 +240,11 @@ Update this file whenever a new project decision is made, an existing decision c
 | Dec 20, 2026 | Prepared FreeBSD `1.9.0_2` after the first package required Qt 6.12 on machines with Qt 6.11. Build on Quarterly and test the same download on both branches. The 24 installations cover fresh systems and upgrades from `1.7.0_1`, `1.8.0_1` and `1.9.0_1`. | [FreeBSD workflow](.github/workflows/freebsd.yml), [repository selection](packaging/freebsd/ports-branch.sh), [package tests](packaging/freebsd/check-package.sh). |
 | Dec 21, 2026 | Published immutable `v1.9.0-bsd.2` from `7831bf1`. All 24 FreeBSD installations passed. All 18 upgrades kept Qt and the saved appearance setting. On Quarterly, the tests reproduced the startup failure with `1.9.0_1` on all three systems and with `1.8.0_1` on FreeBSD 15.1. OpenBSD 8.0 passed the source, package, and upgrade checks. Its logs showed the same GLib warning about `g_main_context_pop_thread_default` as revision 1. Kept all three OpenBSD downloads unchanged. Verified all seven files before and after publication and updated both guides. | [Release](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/tag/v1.9.0-bsd.2), [tested commit](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/7831bf1fb4130c3116298aa97b31f3090f748966), [FreeBSD tests](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/50691127051), [OpenBSD tests](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/50691125338). |
 | Dec 21, 2026 | Documented the GLib warnings on OpenBSD 8.0, Alfredo’s desktop test, and the hypothesis that Qt and GLib clean up thread-specific information in an unexpected order. | [GLib critical warnings on OpenBSD](#glib-critical-warnings-on-openbsd) |
+| Dec 27, 2026 | Merged LibreMerge 1.10.0. Kept the BSD date filters, shell tests, menus and build settings. Added an installed application test for a three-way merge with two independent edits and a conflict. Added the current FreeBSD package to the upgrade tests. OpenBSD upgrades use the original 1.9.0 package and its source commit. | [Upstream release](https://github.com/iagodpassos/libremerge/commit/6847f0f91e7b6d344fa206955785ae50fdbdbf25), [installed application checks](packaging/freebsd/check-installed.sh), [FreeBSD workflow](.github/workflows/freebsd.yml), [OpenBSD starting version](packaging/openbsd/ci/previous.conf). |
 
 ## How decisions change the repository
 
-When a decision changes, record what changed and why in the history and revise the affected working rule. Add or revise entries when files are created, moved, or given a new purpose. Remove entries when files leave the tree. The table connects established decisions with the files that implement them.
+When a decision changes, record how it affects the software in the history and revise the affected working rule. Keep private discussions out of the repository, commit messages and release notes. Add or revise entries when files are created, moved, or given a new purpose. Remove entries when files leave the tree. The table connects established decisions with the files that implement them.
 
 | Decision | Where the decision takes effect |
 | --- | --- |
@@ -251,7 +258,7 @@ When a decision changes, record what changed and why in the history and revise t
 
 ## Repository file map
 
-The map accounts for 1,368 tracked paths, including four symbolic links. Each file has its own link. Related headers and implementations appear together with their component’s purpose.
+The map accounts for 1,371 tracked paths, including four symbolic links. Each file has its own link. Related headers and implementations appear together with their component’s purpose.
 
 [Repository and GitHub](#repository-and-github) · [Documentation and presets](#documentation-and-presets) · [BSD builds and packages](#bsd-builds-and-packages) · [Other packaging and desktop integration](#other-packaging-and-desktop-integration) · [Qt application](#qt-application) · [Translations and folder comparison icons](#translations-and-folder-comparison-icons) · [Comparison engine](#comparison-engine) · [Engine utilities and comparison backends](#engine-utilities-and-comparison-backends) · [POSIX compatibility](#posix-compatibility) · [GNU diff and xdiff](#gnu-diff-and-xdiff) · [Crystal Edit](#crystal-edit) · [Tree-sitter and WinIMerge](#tree-sitter-and-winimerge) · [Test programs and harness](#test-programs-and-harness) · [Project and encoding fixtures](#project-and-encoding-fixtures) · [Directory comparison fixtures](#directory-comparison-fixtures)
 
@@ -320,7 +327,7 @@ The FreeBSD scripts create a native package for each major ABI. The OpenBSD port
 | Files in `packaging/` | Purpose |
 | --- | --- |
 | [freebsd/build-packages.sh](packaging/freebsd/build-packages.sh) | Builds the checkout on the target ABI, tests the installed application, and prepares the package and source downloads. |
-| [freebsd/check-installed.sh](packaging/freebsd/check-installed.sh) | Checks first-launch menus, launcher actions, comparisons, reports, saved merges and backups as a regular account in two time zones. |
+| [freebsd/check-installed.sh](packaging/freebsd/check-installed.sh) | Checks first-launch menus, launcher actions, comparisons, reports, three-way Auto Merge output, all three original inputs, saved merges and backups as a regular account in two time zones. |
 | [freebsd/check-package.sh](packaging/freebsd/check-package.sh) | Checks one fresh installation or direct upgrade, the installed revision, Qt compatibility and saved preferences. |
 | [freebsd/package.py](packaging/freebsd/package.py) | Stages the CMake installation, assembles its manifest, and creates the native FreeBSD package. |
 | [freebsd/ports-branch.sh](packaging/freebsd/ports-branch.sh) | Selects the ports branch in each disposable machine and verifies its installed libraries against the catalog. |
@@ -412,6 +419,7 @@ The Qt front end owns windows and panes, delegates comparisons to the engine, an
 | Files in `app/` | Purpose |
 | --- | --- |
 | [AboutDialog.h](app/AboutDialog.h), [AboutDialog.cpp](app/AboutDialog.cpp) | Displays the application version, credits, license notice, and project links in the About box. |
+| [AutoMerge.h](app/AutoMerge.h), [AutoMerge.cpp](app/AutoMerge.cpp) | Chooses which pane supplies each change in a three-way merge and reports the changes and unresolved conflicts. |
 | [AppIcon.icns](app/AppIcon.icns) | Supplies the macOS application bundle icon. |
 | [ArchiveCompare.h](app/ArchiveCompare.h), [ArchiveCompare.cpp](app/ArchiveCompare.cpp) | Detects supported archives and extracts comparison inputs with libarchive. |
 | [BinaryFiles.h](app/BinaryFiles.h) | Defines the default filename patterns for binary comparison. |
@@ -873,6 +881,7 @@ The test CMake file specifies which source files are compiled on each platform. 
 | [Paths/paths_posix_test.cpp](tests/Paths/paths_posix_test.cpp) | Tests POSIX paths and discovery of the running executable, including the BSD case. |
 | [Paths/paths_test.cpp](tests/Paths/paths_test.cpp) | Tests Windows drive, separator, and relative-path semantics. CMake selects it on Windows. |
 | [Plugins/FileTransformPosix_test.cpp](tests/Plugins/FileTransformPosix_test.cpp) | Exercises pipeline parsing, built-in line transformations, and rejection of unsupported plugins. |
+| [Parsers/fsharp_test.cpp](tests/Parsers/fsharp_test.cpp) | Checks F# syntax highlighting, including deeply nested comments. |
 | [selftest-languages.sh](tests/selftest-languages.sh) | Checks that the self-test runner passes the requested locale to each catalog test under the native BSD shell. |
 | [Src](tests/Src) | Symbolic link to ../engine/Src. Preserves upstream-relative access to engine sources in tests. |
 | [StringDiffs/stringdiffs_test.cpp](tests/StringDiffs/stringdiffs_test.cpp) | Checks the engine’s inline string-difference ranges. |
@@ -882,6 +891,7 @@ The test CMake file specifies which source files are compiled on each platform. 
 | [SubstitutionList/SubstitutionList_test.cpp](tests/SubstitutionList/SubstitutionList_test.cpp) | Checks substitutions applied to input text before comparison. |
 | [support/test_main.cpp](tests/support/test_main.cpp) | Starts GoogleTest and supplies an in-memory options manager to the engine. |
 | [SyntaxParsers/CobolParser_test.cpp](tests/SyntaxParsers/CobolParser_test.cpp) | Checks COBOL token colors, comments, and parser state. |
+| [SyntaxParsers/SqlParser_test.cpp](tests/SyntaxParsers/SqlParser_test.cpp) | Checks how LibreMerge highlights SQL, PostgreSQL and MySQL keywords and data types. |
 | [TimeSizeCompare/TimeSizeCompare_test.cpp](tests/TimeSizeCompare/TimeSizeCompare_test.cpp) | Checks classification by modification time and file size. |
 | [TreeSitter/TreeSitterParser_test.cpp](tests/TreeSitter/TreeSitterParser_test.cpp) | Tests grammar loading, UTF-8 positions, highlights, predicates, incremental edits, and comment detection. |
 | [unicoder/unicoder_test.cpp](tests/unicoder/unicoder_test.cpp) | Checks Unicode encoding conversion and byte handling. |
@@ -892,8 +902,6 @@ The test CMake file specifies which source files are compiled on each platform. 
 
 | Files in `tests/` | Purpose |
 | --- | --- |
-| [Data/Docs/Developers/readme-developers.html](tests/Data/Docs/Developers/readme-developers.html) | HTML input with an ISO-8859-1 declaration for encoding detection tests. |
-| [Data/Docs/Manual/English/About_Doc.xml](tests/Data/Docs/Manual/English/About_Doc.xml) | XML input with a UTF-8 declaration for encoding detection tests. |
 | [Data/Unicode/UCS-2BE/DiffItem.h](tests/Data/Unicode/UCS-2BE/DiffItem.h) | Contains the DiffItem header in UTF-16 big-endian with BOM for code-page detection tests. |
 | [Data/Unicode/UCS-2LE/DiffItem.h](tests/Data/Unicode/UCS-2LE/DiffItem.h) | Contains the DiffItem header in UTF-16 little-endian with BOM for code-page detection tests. |
 | [Data/Unicode/UTF-8-NOBOM/DiffItem.h](tests/Data/Unicode/UTF-8-NOBOM/DiffItem.h) | Contains the DiffItem header in UTF-8 without BOM for code-page detection tests. |

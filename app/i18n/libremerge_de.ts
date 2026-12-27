@@ -53,6 +53,55 @@
     </message>
 </context>
 <context>
+    <name>AutoMerge</name>
+    <message>
+        <source>Base File</source>
+        <translation>Basisdatei</translation>
+    </message>
+    <message>
+        <source>Theirs File</source>
+        <translation>Deren Datei</translation>
+    </message>
+    <message>
+        <source>Mine File</source>
+        <translation>Meine Datei</translation>
+    </message>
+    <message>
+        <source>Pane roles: Left=%1, Middle=%2, Right=%3</source>
+        <translation>Fensterbereiche: Links=%1, Mitte=%2, Rechts=%3</translation>
+    </message>
+    <message>
+        <source>Codepage change merged.</source>
+        <translation>Die Änderung der Codeseite wurde zusammengeführt.</translation>
+    </message>
+    <message>
+        <source>Codepage changes are conflicting.</source>
+        <translation>Die Änderungen der Codeseite sind widersprüchlich.</translation>
+    </message>
+    <message>
+        <source>EOL change merged.</source>
+        <translation>Die Änderung des Zeilenendes wurde zusammengeführt.</translation>
+    </message>
+    <message>
+        <source>EOL changes are conflicting.</source>
+        <translation>Die Änderungen des Zeilenendes sind widersprüchlich.</translation>
+    </message>
+    <message>
+        <source>Automatic merge completed.
+
+%1
+
+Automatic merges: %2
+Unresolved conflicts: %3</source>
+        <translation>Automatische Zusammenführung abgeschlossen.
+
+%1
+
+Automatische Zusammenführungen: %2
+Ungelöste Konflikte: %3</translation>
+    </message>
+</context>
+<context>
     <name>ComparisonResultFilterDialog</name>
     <message>
         <source>Filter by Comparison Result</source>
@@ -251,6 +300,11 @@
         <translation>Alles nach links kopieren</translation>
     </message>
     <message>
+        <source>Auto Merge</source>
+        <translatorcomment>After WinMerge&apos;s &quot;\nAuto Merge (Ctrl+Alt+M)&quot;.</translatorcomment>
+        <translation>Automatisch mischen</translation>
+    </message>
+    <message>
         <source>Undo</source>
         <translatorcomment>After WinMerge&apos;s &quot;&amp;Undo&quot;.</translatorcomment>
         <translation>Rückgängig</translation>
@@ -392,6 +446,10 @@
             <numerusform>%n Unterschied gefunden</numerusform>
             <numerusform>%n Unterschiede gefunden</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>, Word Diff. %1 of %2</source>
+        <translation>, Wortdiff. %1 von %2</translation>
     </message>
     <message>
         <source>  • unsaved changes</source>
@@ -1699,6 +1757,22 @@ Patches sind nicht betroffen.</translation>
         <translation>R&amp;ückwärtssuchen</translation>
     </message>
     <message>
+        <source>&amp;Mark All</source>
+        <translation>Alles &amp;markieren</translation>
+    </message>
+    <message>
+        <source>Mark All with Marker &amp;2</source>
+        <translation>Alles mit Markierung &amp;2 markieren</translation>
+    </message>
+    <message>
+        <source>Mark All with Marker &amp;3</source>
+        <translation>Alles mit Markierung &amp;3 markieren</translation>
+    </message>
+    <message>
+        <source>Clear &amp;Highlights</source>
+        <translation>&amp;Hervorhebungen löschen</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -1878,11 +1952,6 @@ Patches sind nicht betroffen.</translation>
         <translation>Mit e&amp;xternem Editor</translation>
     </message>
     <message>
-        <source>Copy %1 to %2</source>
-        <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
-        <translation>Kopieren: %1 nach %2</translation>
-    </message>
-    <message>
         <source>Delete %1</source>
         <translatorcomment>LibreMerge&apos;s own text: not in WinMerge&apos;s catalog.</translatorcomment>
         <translation>Löschen: %1</translation>
@@ -1972,6 +2041,94 @@ Klicken Sie auf Erlauben, um sie zu erteilen, oder wählen Sie einen übergeordn
     <message>
         <source>Error backing up file</source>
         <translation>Fehler beim Erstellen einer Sicherheitskopie</translation>
+    </message>
+    <message>
+        <source>Left to Middle (%1)</source>
+        <translation>Links nach Mitte (%1)</translation>
+    </message>
+    <message>
+        <source>Left to Middle (%1 of %2)</source>
+        <translation>Links nach Mitte (%1 von %2)</translation>
+    </message>
+    <message>
+        <source>Left to Right (%1)</source>
+        <translation>Links nach rechts (%1)</translation>
+    </message>
+    <message>
+        <source>Left to Right (%1 of %2)</source>
+        <translation>Links nach rechts (%1 von %2)</translation>
+    </message>
+    <message>
+        <source>Left to... (%1)</source>
+        <translation>Links nach... (%1)</translation>
+    </message>
+    <message>
+        <source>Left to... (%1 of %2)</source>
+        <translation>Links nach... (%1 von %2)</translation>
+    </message>
+    <message>
+        <source>Middle to Left (%1)</source>
+        <translation>Mitte nach links (%1)</translation>
+    </message>
+    <message>
+        <source>Middle to Left (%1 of %2)</source>
+        <translation>Mitte nach links (%1 von %2)</translation>
+    </message>
+    <message>
+        <source>Middle to Right (%1)</source>
+        <translation>Mitte nach rechts (%1)</translation>
+    </message>
+    <message>
+        <source>Middle to Right (%1 of %2)</source>
+        <translation>Mitte nach rechts (%1 von %2)</translation>
+    </message>
+    <message>
+        <source>Middle to... (%1)</source>
+        <translation>Mitte nach... (%1)</translation>
+    </message>
+    <message>
+        <source>Middle to... (%1 of %2)</source>
+        <translation>Mitte nach... (%1 von %2)</translation>
+    </message>
+    <message>
+        <source>Right to Middle (%1)</source>
+        <translation>Rechts nach Mitte (%1)</translation>
+    </message>
+    <message>
+        <source>Right to Middle (%1 of %2)</source>
+        <translation>Rechts nach Mitte (%1 von %2)</translation>
+    </message>
+    <message>
+        <source>Right to Left (%1)</source>
+        <translation>Rechts nach links (%1)</translation>
+    </message>
+    <message>
+        <source>Right to Left (%1 of %2)</source>
+        <translation>Rechts nach links (%1 von %2)</translation>
+    </message>
+    <message>
+        <source>Right to... (%1)</source>
+        <translation>Rechts nach... (%1)</translation>
+    </message>
+    <message>
+        <source>Right to... (%1 of %2)</source>
+        <translation>Rechts nach... (%1 von %2)</translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>&amp;Kopieren</translation>
+    </message>
+    <message>
+        <source>Left Side - Select Destination Folder:</source>
+        <translation>Linke Seite - Zielordner auswählen:</translation>
+    </message>
+    <message>
+        <source>Middle Side - Select Destination Folder:</source>
+        <translation>Mitte - Zielordner auswählen:</translation>
+    </message>
+    <message>
+        <source>Right Side - Select Destination Folder:</source>
+        <translation>Rechte Seite - Zielordner auswählen:</translation>
     </message>
     <message numerus="yes">
         <source>Move %n item(s) to the Trash?</source>
@@ -2893,6 +3050,11 @@ Klicken Sie auf Erlauben, um sie zu erteilen, oder wählen Sie einen übergeordn
         <source>Copy All to Left</source>
         <translatorcomment>After WinMerge&apos;s &quot;\nCopy All to Left&quot;.</translatorcomment>
         <translation>Alles nach links kopieren</translation>
+    </message>
+    <message>
+        <source>Auto Merge</source>
+        <translatorcomment>After WinMerge&apos;s &quot;\nAuto Merge (Ctrl+Alt+M)&quot;.</translatorcomment>
+        <translation>Automatisch mischen</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -3864,6 +4026,11 @@ Klicken Sie auf Erlauben, um sie zu erteilen, oder wählen Sie einen übergeordn
         <translation>Alles nach links ko&amp;pieren</translation>
     </message>
     <message>
+        <source>A&amp;uto Merge</source>
+        <translatorcomment>After WinMerge&apos;s &quot;A&amp;uto Merge\tCtrl+Alt+M&quot;.</translatorcomment>
+        <translation>A&amp;utomatisch mischen</translation>
+    </message>
+    <message>
         <source>S&amp;wap Panes</source>
         <translatorcomment>After WinMerge&apos;s &quot;Sw&amp;ap Panes&quot;.</translatorcomment>
         <translation>Ausschnitte ver&amp;tauschen</translation>
@@ -4689,6 +4856,10 @@ Die binäre Übereinstimmung wird geprüft...</translation>
         <translation>keine</translation>
     </message>
     <message>
+        <source>&amp;Hatch deleted lines</source>
+        <translation>Gelöschte Zeilen sc&amp;hraffieren</translation>
+    </message>
+    <message>
         <source>View &amp;Settings...</source>
         <translation>&amp;Einstellungen...</translation>
     </message>
@@ -5144,10 +5315,6 @@ löschen?</translation>
         <translation>Rand:</translation>
     </message>
     <message>
-        <source>Search Marker:</source>
-        <translation>Suchmarkierung:</translation>
-    </message>
-    <message>
         <source>User Defined Marker 1:</source>
         <translation>Benutzerdefiniert 1:</translation>
     </message>
@@ -5397,6 +5564,18 @@ Drücken Sie &apos;Zurücksetzen&apos;, um alle Meldungen wieder sichtbar zu sch
     <message>
         <source>W&amp;ord break characters:</source>
         <translation>W&amp;ortumbruchzeichen:</translation>
+    </message>
+    <message>
+        <source>&amp;SQL dialect:</source>
+        <translation>&amp;SQL-Dialekt:</translation>
+    </message>
+    <message>
+        <source>Find Highlight:</source>
+        <translation>Suchhervorhebung:</translation>
+    </message>
+    <message>
+        <source>Double Click Highlight:</source>
+        <translation>Doppelklick-Hervorhebung:</translation>
     </message>
     <message>
         <source>Items saved to or restored from the project file:</source>
@@ -6132,6 +6311,11 @@ Klicken Sie auf Erlauben, damit es den angezeigten Ordner öffnen kann, oder wä
         <translation>Alles nach links kopieren</translation>
     </message>
     <message>
+        <source>Auto Merge</source>
+        <translatorcomment>After WinMerge&apos;s &quot;\nAuto Merge (Ctrl+Alt+M)&quot;.</translatorcomment>
+        <translation>Automatisch mischen</translation>
+    </message>
+    <message>
         <source>Undo</source>
         <translatorcomment>After WinMerge&apos;s &quot;&amp;Undo&quot;.</translatorcomment>
         <translation>Rückgängig</translation>
@@ -6219,6 +6403,10 @@ Klicken Sie auf Erlauben, damit es den angezeigten Ordner öffnen kann, oder wä
         <translation>Alle zu&amp;rücksetzen</translation>
     </message>
     <message>
+        <source>E&amp;xclude This Column from Alignment</source>
+        <translation>Diese Spalte von der Ausrichtung au&amp;sschließen</translation>
+    </message>
+    <message>
         <source>&amp;Filter by This Column</source>
         <translation>Nach dieser Spalte &amp;filtern</translation>
     </message>
@@ -6258,6 +6446,10 @@ Klicken Sie auf Erlauben, damit es den angezeigten Ordner öffnen kann, oder wä
             <numerusform>%n Unterschied gefunden</numerusform>
             <numerusform>%n Unterschiede gefunden</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>, Word Diff. %1 of %2</source>
+        <translation>, Wortdiff. %1 von %2</translation>
     </message>
     <message>
         <source>  •  delimiter: %1</source>

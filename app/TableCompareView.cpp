@@ -49,6 +49,7 @@
 // engine
 #include "DiffWrapper.h"
 #include "DiffList.h"
+#include "AutoMerge.h"
 #include "DiffTextEdit.h"
 #include "EngineOptions.h"
 #include "FileTransform.h"
@@ -117,6 +118,8 @@ quint64 cellKey(int row, int column)
 
 /** A row's header tells whether hidden rows follow the row. */
 constexpr int kBoundaryRole = Qt::UserRole + 1;
+/** ... and whether the side has no row there (LF_GHOST). */
+constexpr int kGhostRole = Qt::UserRole + 3;
 
 int rawCellCount(const QString &line, const lm::TableProps &props);
 
@@ -385,6 +388,17 @@ class RuledTableView : public QTableView
 public:
 	using QTableView::QTableView;
 
+	/** CCrystalTextView::SetGhostLineStyle, as the text panes have it:
+	    upstream's table is its text view. */
+	void setGhostLineStyle(int style)
+	{
+		if (style == m_ghostLineStyle)
+			return;
+		m_ghostLineStyle = style;
+		viewport()->update();
+	}
+	int ghostLineStyle() const { return m_ghostLineStyle; }
+
 protected:
 	void paintEvent(QPaintEvent *event) override
 	{
@@ -401,6 +415,23 @@ protected:
 		if (last < 0)
 			last = rows->rowCount() - 1;
 		QPainter painter(viewport());
+		if (m_ghostLineStyle == 1)
+		{
+			// DrawSingleLine's hatch over a ghost row, the whole of it,
+			// fixed to the table as it scrolls
+			const QPoint origin(columnViewportPosition(0), rowViewportPosition(0));
+			const int step = std::max(8, fontMetrics().height() / 2);
+			for (int row = first; row <= last; ++row)
+			{
+				if (!rows->headerData(row, Qt::Vertical, kGhostRole).toBool())
+					continue;
+				const QVariant background = rows->index(row, 0).data(Qt::BackgroundRole);
+				lm::drawHatch(painter, QRect(0, rowViewportPosition(row), viewport()->width(),
+						rowHeight(row)),
+					lm::ghostHatchColor(background.isValid() ? background.value<QColor>() : QColor()),
+					origin, step);
+			}
+		}
 		painter.setPen(palette().color(QPalette::Text));
 		for (int row = first; row <= last; ++row)
 		{
@@ -410,6 +441,9 @@ protected:
 			painter.drawLine(0, y, viewport()->width(), y);
 		}
 	}
+
+private:
+	int m_ghostLineStyle = 0;
 };
 
 /** The margin's part of that rule. */
@@ -743,6 +777,12 @@ public:
 	{
 		if (orientation == Qt::Vertical && role == kBoundaryRole)
 			return m_view->endsShownStretch(toViewRow(section));
+		if (orientation == Qt::Vertical && role == kGhostRole)
+		{
+			const int viewRow = toViewRow(section);
+			return viewRow >= 0 && viewRow < m_view->m_viewToReal[m_side].size()
+				&& m_view->m_viewToReal[m_side].at(viewRow) < 0;
+		}
 		if (role != Qt::DisplayRole)
 			return {};
 		if (orientation == Qt::Horizontal)
@@ -846,6 +886,12 @@ TableCompareView::TableCompareView(QWidget *parent)
 		[this]() { copyAllToRight(); });
 	addToolAction(lm::Icon::CopyAllLeft, tr("Copy All to Left"), QKeySequence(),
 		[this]() { copyAllToLeft(); });
+	// WinMerge's ID_AUTO_MERGE, in its 3-way toolbars only
+	m_autoMergeSeparator = toolbar->addSeparator();
+	m_actAutoMerge = addToolAction(lm::Icon::AutoMerge, tr("Auto Merge"),
+		QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_M), [this]() { autoMergeActive(); });
+	m_autoMergeSeparator->setVisible(false);
+	m_actAutoMerge->setVisible(false);
 	toolbar->addSeparator();
 	m_actUndo = addToolAction(lm::Icon::Undo, tr("Undo"),
 		QKeySequence(QKeySequence::Undo), [this]() { undo(); });
@@ -1023,7 +1069,11 @@ void TableCompareView::applyTheme()
 	pal.setColor(QPalette::Highlight, lm::syntaxColor(COLORINDEX_SELBKGND));
 	pal.setColor(QPalette::HighlightedText, lm::syntaxColor(COLORINDEX_SELTEXT));
 	for (QTableView *table : m_tables)
+	{
 		table->setPalette(pal);
+		// RefreshOptions
+		static_cast<RuledTableView *>(table)->setGhostLineStyle(lm::diffColors().deletedLineStyle);
+	}
 	m_status->setStyleSheet(dark
 		? QStringLiteral("QLabel { background: #2c2c2c; color: #b8b8b8; }")
 		: QStringLiteral("QLabel { background: #ececec; color: #303030; }"));
@@ -1066,6 +1116,8 @@ bool TableCompareView::compare(const QStringList &paths, QString *error)
 		}
 		m_activeSide = qMin(m_activeSide, m_paneCount - 1);
 	}
+	m_autoMergeSeparator->setVisible(m_paneCount == 3);
+	m_actAutoMerge->setVisible(m_paneCount == 3);
 	clearHistory();
 
 	for (int side = 0; side < m_paneCount; ++side)
@@ -1079,7 +1131,7 @@ bool TableCompareView::compare(const QStringList &paths, QString *error)
 	suggestIgnoreEol();
 	if (!runDiff(error))
 		return false;
-	m_current = -1;
+	setCurrentDiff(-1);
 	rebuildModel();
 	updateStatus();
 	return true;
@@ -1273,6 +1325,8 @@ bool TableCompareView::runDiff(QString *error)
 	wrapper.SetPaths(paths, true);
 	const PrediffingInfo prediffer(m_prediffPipeline.toStdString());
 	wrapper.SetPrediffer(&prediffer);
+	const AligningInfo aligner(m_alignPipeline.toStdString());
+	wrapper.SetAligner(&aligner);
 	for (int i = 0; i < m_paneCount; ++i)
 		wrapper.SetTableProps(i, lm::engineTableProps(m_sides[i].props));
 	wrapper.SetOptions(&options);
@@ -1606,6 +1660,23 @@ void TableCompareView::applyDisplayFilter()
 	QGuiApplication::restoreOverrideCursor();
 }
 
+void TableCompareView::setDisplayLineFilter(const QString &filter)
+{
+	m_displayFilter->SetStringOrExpression(filter.toStdString());
+}
+
+void TableCompareView::syncDisplayLineFilterUI()
+{
+	ensureFilterBar();
+	const QString filter = displayFilter();
+	m_filterBar->setFilterText(filter);
+	// CBN_EDITCHANGE: the field checked and no longer applied
+	m_filterBar->setFilterApplied(false);
+	if (!filter.isEmpty()
+		&& m_displayFilter->GetFilterExpression().errorCode == FILTER_ERROR_NO_ERROR)
+		m_filterBar->setFilterApplied(true);
+}
+
 void TableCompareView::buildHeaderMenu(int side, int column, QMenu *menu)
 {
 	QAction *headers = menu->addAction(tr("Use First Line as Headers"));
@@ -1651,6 +1722,29 @@ void TableCompareView::buildHeaderMenu(int side, int column, QMenu *menu)
 	QAction *reset = ignore->addAction(tr("&Reset All"));
 	reset->setObjectName(QStringLiteral("ignoreColumnResetAll"));
 	connect(reset, &QAction::triggered, this, &TableCompareView::resetIgnoredColumnsInComparison);
+	// OnUpdateExcludeColumnFromAlignment: as the Ignore's
+	QMenu *exclude = menu->addMenu(tr("E&xclude This Column from Alignment"));
+	exclude->setObjectName(QStringLiteral("excludeColumnFromAlignment"));
+	QAction *excludeAll = exclude->addAction(tr("In &All Panes"));
+	excludeAll->setObjectName(QStringLiteral("excludeColumnInAllPanes"));
+	excludeAll->setEnabled(canIgnore);
+	connect(excludeAll, &QAction::triggered, this, [this, column, adding]() {
+		excludeColumnFromAlignment(column, QString(), adding());
+	});
+	QAction *excludeThis = exclude->addAction(tr("In &This Pane Only (Column Not in Other Files)"));
+	excludeThis->setObjectName(QStringLiteral("excludeColumnInThisPane"));
+	excludeThis->setEnabled(canIgnore);
+	connect(excludeThis, &QAction::triggered, this, [this, side, column, adding]() {
+		excludeColumnFromAlignment(column, QString::number(side + 1), adding());
+	});
+	QAction *excludeHint = exclude->addAction(hint->text());
+	excludeHint->setObjectName(QStringLiteral("excludeColumnHint"));
+	excludeHint->setEnabled(false);
+	exclude->addSeparator();
+	QAction *excludeReset = exclude->addAction(tr("&Reset All"));
+	excludeReset->setObjectName(QStringLiteral("excludeColumnResetAll"));
+	connect(excludeReset, &QAction::triggered, this,
+		&TableCompareView::resetExcludedColumnsFromAlignment);
 	QMenu *filter = menu->addMenu(tr("&Filter by This Column"));
 	const struct { const char *text; const char *name; } kinds[] = {
 		{ QT_TR_NOOP("&Text..."), "filterColumnText" },
@@ -1685,24 +1779,32 @@ void TableCompareView::addColumnToDisplayFilter(int side, int column, int dataTy
 	applyDisplayFilter();
 }
 
-void TableCompareView::ignoreColumnInComparison(int column, const QString &panePrefix, bool add)
+namespace
+{
+
+/** MergeDoc.cpp's ToggleColumnExpressionInPipeline: a column left out by
+    a ColumnRange("!N") line expression of a pipeline, for every file (an
+    empty prefix) or for the files of the prefix ("2" the second); add
+    keeps the columns left out before. False, logged, when the pipeline
+    does not read. */
+bool toggleColumnExpressionInPipeline(String &pipeline, int column, const String &panePrefix, bool add)
 {
 	String errorMessage;
-	auto expressions = PluginForFile::ParsePluginPipeline(m_prediffPipeline.toStdString(), errorMessage);
+	auto expressions = PluginForFile::ParsePluginPipeline(pipeline, errorMessage);
 	if (!errorMessage.empty())
 	{
 		RootLogger::Error(errorMessage);
-		return;
+		return false;
 	}
 
 	uint8_t targetFlags = 0xff;
-	if (!panePrefix.isEmpty())
+	if (!panePrefix.empty())
 	{
 		targetFlags = 0;
-		for (const QChar ch : panePrefix)
+		for (const tchar_t ch : panePrefix)
 		{
-			if (ch >= QLatin1Char('1') && ch <= QLatin1Char('3'))
-				targetFlags |= 1 << (ch.unicode() - '1');
+			if (ch >= '1' && ch <= '3')
+				targetFlags |= 1 << (ch - '1');
 		}
 	}
 
@@ -1750,19 +1852,20 @@ void TableCompareView::ignoreColumnInComparison(int column, const QString &paneP
 			targetFlags, expressionPrefix + _T("!") + columnNumber + columnSuffix });
 	}
 
-	m_prediffPipeline = QString::fromStdString(PluginForFile::MakePluginPipeline(expressions));
-	// FlushAndRescan(true)
-	recompare();
+	pipeline = PluginForFile::MakePluginPipeline(expressions);
+	return true;
 }
 
-void TableCompareView::resetIgnoredColumnsInComparison()
+/** MergeDoc.cpp's RemoveColumnExpressionsFromPipeline: those expressions
+    gone from a pipeline. */
+bool removeColumnExpressionsFromPipeline(String &pipeline)
 {
 	String errorMessage;
-	const auto expressions = PluginForFile::ParsePluginPipeline(m_prediffPipeline.toStdString(), errorMessage);
+	const auto expressions = PluginForFile::ParsePluginPipeline(pipeline, errorMessage);
 	if (!errorMessage.empty())
 	{
 		RootLogger::Error(errorMessage);
-		return;
+		return false;
 	}
 	std::vector<PluginForFile::PipelineItem> updatedExpressions;
 	for (const auto &pipelineItem : expressions)
@@ -1776,8 +1879,52 @@ void TableCompareView::resetIgnoredColumnsInComparison()
 			continue;
 		updatedExpressions.push_back(pipelineItem);
 	}
-	m_prediffPipeline = QString::fromStdString(PluginForFile::MakePluginPipeline(updatedExpressions));
+	pipeline = PluginForFile::MakePluginPipeline(updatedExpressions);
+	return true;
+}
+
+} // namespace
+
+void TableCompareView::ignoreColumnInComparison(int column, const QString &panePrefix, bool add)
+{
+	String pipeline = m_prediffPipeline.toStdString();
+	if (!toggleColumnExpressionInPipeline(pipeline, column, panePrefix.toStdString(), add))
+		return;
+	m_prediffPipeline = QString::fromStdString(pipeline);
+	// FlushAndRescan(true)
 	recompare();
+}
+
+void TableCompareView::resetIgnoredColumnsInComparison()
+{
+	String pipeline = m_prediffPipeline.toStdString();
+	if (!removeColumnExpressionsFromPipeline(pipeline))
+		return;
+	m_prediffPipeline = QString::fromStdString(pipeline);
+	recompare();
+}
+
+void TableCompareView::excludeColumnFromAlignment(int column, const QString &panePrefix, bool add)
+{
+	String pipeline = m_alignPipeline.toStdString();
+	if (!toggleColumnExpressionInPipeline(pipeline, column, panePrefix.toStdString(), add))
+		return;
+	m_alignPipeline = QString::fromStdString(pipeline);
+	recompare();
+}
+
+void TableCompareView::resetExcludedColumnsFromAlignment()
+{
+	String pipeline = m_alignPipeline.toStdString();
+	if (!removeColumnExpressionsFromPipeline(pipeline))
+		return;
+	m_alignPipeline = QString::fromStdString(pipeline);
+	recompare();
+}
+
+::TableProps TableCompareView::currentTableProperties(int side) const
+{
+	return lm::engineTableProps(m_sides[side].props);
 }
 
 void TableCompareView::autoFitColumns()
@@ -1876,6 +2023,9 @@ void TableCompareView::updateStatus()
 		text = tr("Difference %1 of %2").arg(index).arg(m_diffCount);
 	else
 		text = tr("%n difference(s) found", nullptr, m_diffCount);
+	// the cell F4 selected in the current difference
+	if (index > 0 && m_curCell.index >= 0 && m_curCell.count > 0)
+		text += tr(", Word Diff. %1 of %2").arg(m_curCell.index + 1).arg(m_curCell.count);
 	// each side's delimiter when the Table options give them different ones
 	const auto delimiterName = [this](int side) {
 		const QChar delimiter = m_sides[side].props.delimiter;
@@ -1907,11 +2057,24 @@ int TableCompareView::nextActive(int from, int direction) const
 	return -1;
 }
 
+/** CMergeDoc::SetCurrentDiff: another current difference drops the cell F4
+    selected, which the status bar tells. */
+void TableCompareView::setCurrentDiff(int blockIndex)
+{
+	const int old = m_current;
+	m_current = blockIndex;
+	if (old != m_current)
+	{
+		m_curCell = CurrentCell();
+		m_curCell.diff = m_current;
+	}
+}
+
 void TableCompareView::gotoDiff(int blockIndex)
 {
 	if (blockIndex < 0 || blockIndex >= static_cast<int>(m_blocks.size()))
 		return;
-	m_current = blockIndex;
+	setCurrentDiff(blockIndex);
 	const int modelRow = modelRowOf(m_blocks[blockIndex].viewBegin);
 	for (int side = 0; side < m_paneCount; ++side)
 		m_models[side]->refresh(m_models[side]->columnCount());
@@ -2140,7 +2303,7 @@ void TableCompareView::deselectDiffIfCursorNotInCurrentDiff(int modelRow)
 	const int viewRow = m_modelRows.value(modelRow, -1);
 	if (viewRow >= m_blocks[m_current].viewBegin && viewRow <= m_blocks[m_current].viewEnd)
 		return;
-	m_current = -1;
+	setCurrentDiff(-1);
 	for (int side = 0; side < m_paneCount; ++side)
 		m_models[side]->recolor();
 	updateStatus();
@@ -2235,7 +2398,7 @@ void TableCompareView::applyEntry(const UndoEntry &entry)
 	QString error;
 	runDiff(&error);
 	rebuildModel();
-	m_current = -1;
+	setCurrentDiff(-1);
 	// an edit goes back to its cell, as upstream's undo of typing does
 	if (entry.column >= 0)
 	{
@@ -2271,6 +2434,9 @@ void TableCompareView::undo()
 	current.column = entry.column;
 	m_redoStack.append(current);
 	applyEntry(entry);
+	// OnEditUndo: with nothing left to undo, Auto Merge again
+	if (m_undoStack.isEmpty())
+		m_autoMerged = false;
 	updateUndoActions();
 	// OnEditUndo's FlushAndRescan tells when the files are now identical
 	emit rescanned();
@@ -2294,6 +2460,9 @@ void TableCompareView::clearHistory()
 {
 	m_undoStack.clear();
 	m_redoStack.clear();
+	// nothing to undo, nothing auto-merged; LibreMerge: the tables loaded
+	// again too, where upstream's flag outlives a reload (OnFileReload)
+	m_autoMerged = false;
 	updateUndoActions();
 }
 
@@ -2301,6 +2470,7 @@ void TableCompareView::updateUndoActions()
 {
 	m_actUndo->setEnabled(!m_undoStack.isEmpty());
 	m_actRedo->setEnabled(!m_redoStack.isEmpty());
+	updateAutoMergeAction();
 }
 
 void TableCompareView::swapSides()
@@ -2315,7 +2485,7 @@ void TableCompareView::swapSides()
 	QString error;
 	runDiff(&error);
 	rebuildModel();
-	m_current = -1;
+	setCurrentDiff(-1);
 	updateStatus();
 	emit pathsChanged();
 }
@@ -2413,7 +2583,7 @@ void TableCompareView::editCell(int side, int modelRow, int column, const QStrin
 	QString error;
 	runDiff(&error);
 	rebuildModel();
-	m_current = -1;
+	setCurrentDiff(-1);
 	updateStatus();
 	showCell(side, first, qMax(0, focusColumn));
 }
@@ -2499,7 +2669,7 @@ bool TableCompareView::copySelectedCells(int sourceSide, int targetSide)
 		QString error;
 		runDiff(&error);
 		rebuildModel();
-		m_current = -1;
+		setCurrentDiff(-1);
 		updateStatus();
 		// FlushAndRescan tells when the files are now identical
 		emit rescanned();
@@ -2539,7 +2709,7 @@ bool TableCompareView::copySelectedCells(int sourceSide, int targetSide)
 		QString error;
 		runDiff(&error);
 		rebuildModel();
-		m_current = -1;
+		setCurrentDiff(-1);
 		updateStatus();
 		emit rescanned();
 	}
@@ -2729,7 +2899,7 @@ void TableCompareView::copyLines(int sourceSide, int targetSide)
 	QString error;
 	runDiff(&error);
 	rebuildModel();
-	m_current = -1;
+	setCurrentDiff(-1);
 	updateStatus();
 	// FlushAndRescan tells when the files are now identical
 	emit rescanned();
@@ -2815,17 +2985,35 @@ QList<QPair<int, int>> TableCompareView::diffCells(int blockIndex) const
     one selected the next; past a block's last, the next block's first (the
     other way, the previous' last), round the file; a block without any,
     its first row. */
-bool TableCompareView::computeLineDiff(int side, bool reversed)
+TableCompareView::CurrentCell TableCompareView::computeLineDiff(int side, bool reversed) const
 {
+	CurrentCell result;
 	const int blockCount = static_cast<int>(m_blocks.size());
 	if (blockCount == 0)
-		return false;
+		return result;
+	// DiffList's Next/PrevSignificantDiff(FromLine), First/LastSignificantDiff
+	const auto nextFrom = [this, blockCount](int from, int direction) {
+		for (int b = from + direction; b >= 0 && b < blockCount; b += direction)
+			if (!m_blocks[b].trivial)
+				return b;
+		return -1;
+	};
+	const auto fromRow = [this, blockCount](int row, bool back) {
+		for (int b = back ? blockCount - 1 : 0; b >= 0 && b < blockCount; b += back ? -1 : 1)
+			if (!m_blocks[b].trivial
+				&& (back ? m_blocks[b].viewEnd <= row : m_blocks[b].viewBegin >= row))
+				return b;
+		return -1;
+	};
 	const QModelIndex index = m_tables[side]->currentIndex();
 	int y = m_modelRows.value(index.isValid() ? index.row() : 0, 0);
 	const int x = index.isValid() ? index.column() : 0;
 	int nCell = 0;
 	QList<QPair<int, int>> cells;
 	int nDiff = lineToDiff(y);
+	// (an ignored difference is not gone through)
+	if (nDiff != -1 && m_blocks[nDiff].trivial)
+		nDiff = -1;
 	if (nDiff != -1)
 		cells = diffCells(nDiff);
 	if (!cells.isEmpty())
@@ -2873,65 +3061,50 @@ bool TableCompareView::computeLineDiff(int side, bool reversed)
 			}
 		}
 	}
+	// round the file by the differences that count, none when none does
 	if (cells.isEmpty())
 	{
 		nDiff = lineToDiff(y);
-		if (nDiff != -1)
-		{
-			nDiff = (nDiff + (reversed ? blockCount - 1 : 1)) % blockCount;
-		}
-		else if (!reversed)
-		{
-			nDiff = 0;
-			for (int b = 0; b < blockCount; ++b)
-				if (m_blocks[b].viewBegin >= y)
-				{
-					nDiff = b;
-					break;
-				}
-		}
-		else
-		{
-			nDiff = blockCount - 1;
-			for (int b = blockCount - 1; b >= 0; --b)
-				if (m_blocks[b].viewEnd <= y)
-				{
-					nDiff = b;
-					break;
-				}
-		}
+		nDiff = nDiff == -1 || m_blocks[nDiff].trivial ? fromRow(y, reversed)
+			: nextFrom(nDiff, reversed ? -1 : 1);
+		if (nDiff == -1)
+			nDiff = nextFrom(reversed ? blockCount : -1, reversed ? -1 : 1);
+		if (nDiff == -1)
+			return result;
 		cells = diffCells(nDiff);
 		nCell = reversed ? static_cast<int>(cells.size()) - 1 : 0;
 	}
-	m_curCell.side = side;
+	result.side = side;
+	result.diff = nDiff;
+	result.count = static_cast<int>(cells.size());
 	if (cells.isEmpty())
 	{
-		m_curCell.viewRow = m_blocks[nDiff].viewBegin;
-		m_curCell.column = 0;
-		m_curCell.index = -1;
+		result.viewRow = m_blocks[nDiff].viewBegin;
+		result.column = 0;
+		result.index = -1;
 	}
 	else
 	{
-		m_curCell.viewRow = cells[nCell].first;
-		m_curCell.column = cells[nCell].second;
-		m_curCell.index = nCell;
+		result.viewRow = cells[nCell].first;
+		result.column = cells[nCell].second;
+		result.index = nCell;
 	}
-	return true;
+	return result;
 }
 
 /** HighlightDiffRect in every grid, the one it started from setting the
     scroll of the others. */
-void TableCompareView::selectCurrentCell()
+void TableCompareView::selectCell(const CurrentCell &cell)
 {
-	const int modelRow = modelRowOf(m_curCell.viewRow);
+	const int modelRow = modelRowOf(cell.viewRow);
 	if (modelRow < 0)
 		return;
-	const int active = m_curCell.side;
+	const int active = cell.side;
 	m_syncing = true;
 	for (int side = 0; side < m_paneCount; ++side)
 		if (side != active)
-			m_tables[side]->setCurrentIndex(m_models[side]->index(modelRow, m_curCell.column));
-	m_tables[active]->setCurrentIndex(m_models[active]->index(modelRow, m_curCell.column));
+			m_tables[side]->setCurrentIndex(m_models[side]->index(modelRow, cell.column));
+	m_tables[active]->setCurrentIndex(m_models[active]->index(modelRow, cell.column));
 	const int top = m_tables[active]->verticalScrollBar()->value();
 	const int left = m_tables[active]->horizontalScrollBar()->value();
 	for (int side = 0; side < m_paneCount; ++side)
@@ -2944,12 +3117,21 @@ void TableCompareView::selectCurrentCell()
 
 void TableCompareView::selectLineDiff(bool reversed)
 {
-	if (!computeLineDiff(activeSide(), reversed))
+	const CurrentCell found = computeLineDiff(activeSide(), reversed);
+	if (found.diff == -1)
 	{
+		m_curCell = found;
+		updateStatus();
 		lm::showInformation(this, tr("No differences found to select"));
 		return;
 	}
-	selectCurrentCell();
+	// the difference F4 went into becomes the current one (SelectDiff),
+	// and the cell is selected over the cursor that put at its start
+	if (found.diff != m_current)
+		gotoDiff(found.diff);
+	m_curCell = found;
+	selectCell(found);
+	updateStatus();
 }
 
 QString TableCompareView::cellText(int side, int viewRow, int column) const
@@ -3018,14 +3200,28 @@ void TableCompareView::addLineDiffToSubstitutionFilters(int side)
 	// (upstream: "Not clear what to do for a 3-way merge")
 	if (side < 0 || m_paneCount != 2 || side >= m_paneCount)
 		return;
-	if (!computeLineDiff(side, false))
+	// the cell F4 selected, without moving on to the next one
+	CurrentCell cell = m_curCell;
+	if (!atCurrentCell(side) || cell.index < 0 || cell.diff < 0
+		|| cell.diff >= static_cast<int>(m_blocks.size())
+		|| cell.index >= static_cast<int>(diffCells(cell.diff).size()))
 	{
-		lm::showInformation(this, tr("No differences found to add as substitution filter"));
-		return;
+		cell = computeLineDiff(side, false);
+		if (cell.diff == -1)
+		{
+			lm::showInformation(this, tr("No differences found to add as substitution filter"));
+			return;
+		}
+		// the status kept in step, the current difference left as it is
+		if (cell.diff == m_current)
+		{
+			m_curCell = cell;
+			updateStatus();
+		}
 	}
-	selectCurrentCell();
-	const QString left = cellText(0, m_curCell.viewRow, m_curCell.column);
-	const QString right = cellText(1, m_curCell.viewRow, m_curCell.column);
+	selectCell(cell);
+	const QString left = cellText(0, cell.viewRow, cell.column);
+	const QString right = cellText(1, cell.viewRow, cell.column);
 	if (left.isEmpty())
 		return;
 	const QString pair = QStringLiteral("\"%1\" <-> \"%2\"").arg(left, right);
@@ -3304,13 +3500,38 @@ void TableCompareView::copyCurrentDiff(int sourceSide, int targetSide)
 	{
 		const QModelIndex index = m_tables[activeSide()]->currentIndex();
 		if (index.isValid())
-			m_current = diffAtRow(m_modelRows.value(index.row(), -1));
+			setCurrentDiff(diffAtRow(m_modelRows.value(index.row(), -1)));
 	}
 	if (m_current < 0 || m_current >= static_cast<int>(m_blocks.size()))
 		return;
 	const Block block = m_blocks[m_current];
 	pushUndo(captureEntry(target, block.viewBegin));
+	spliceRows(block, sourceSide, target);
+	m_sides[target].cells.clear();
+	for (const QString &line : m_sides[target].rawLines)
+		m_sides[target].cells.push_back(splitRow(line, m_sides[target].props));
+	setSideModified(target, true);
 
+	const int wasViewBegin = block.viewBegin;
+	QString error;
+	runDiff(&error);
+	rebuildModel();
+	// ListCopy's FlushAndRescan tells when the files are now identical
+	emit rescanned();
+	// land on the next difference below the merged spot
+	setCurrentDiff(-1);
+	for (int b = 0; b < static_cast<int>(m_blocks.size()); ++b)
+		if (!m_blocks[b].trivial && m_blocks[b].viewBegin >= wasViewBegin
+			&& !blockFiltered(b))
+		{
+			gotoDiff(b);
+			return;
+		}
+	updateStatus();
+}
+
+void TableCompareView::spliceRows(const Block &block, int sourceSide, int targetSide)
+{
 	// the rows take their line endings along
 	QStringList newLines;
 	QStringList newEols;
@@ -3322,10 +3543,10 @@ void TableCompareView::copyCurrentDiff(int sourceSide, int targetSide)
 		newEols.append(rowEol(sourceSide, qMax(0, row)));
 	}
 
-	QStringList &lines = m_sides[target].rawLines;
-	QStringList &eols = m_sides[target].rowEols;
-	const int first = block.begin[target];
-	const int count = qMax(0, block.end[target] - block.begin[target] + 1);
+	QStringList &lines = m_sides[targetSide].rawLines;
+	QStringList &eols = m_sides[targetSide].rowEols;
+	const int first = block.begin[targetSide];
+	const int count = qMax(0, block.end[targetSide] - block.begin[targetSide] + 1);
 	for (int k = 0; k < count; ++k)
 	{
 		lines.removeAt(first);
@@ -3336,27 +3557,104 @@ void TableCompareView::copyCurrentDiff(int sourceSide, int targetSide)
 		lines.insert(first + k, newLines.at(k));
 		eols.insert(first + k, newEols.at(k));
 	}
-	m_sides[target].cells.clear();
-	for (const QString &line : lines)
-		m_sides[target].cells.push_back(splitRow(line, m_sides[target].props));
-	setSideModified(target, true);
+}
 
-	const int wasViewBegin = block.viewBegin;
-	QString error;
-	runDiff(&error);
-	rebuildModel();
-	// ListCopy's FlushAndRescan tells when the files are now identical
-	emit rescanned();
-	// land on the next difference below the merged spot
-	m_current = -1;
-	for (int b = 0; b < static_cast<int>(m_blocks.size()); ++b)
-		if (!m_blocks[b].trivial && m_blocks[b].viewBegin >= wasViewBegin
-			&& !blockFiltered(b))
+bool TableCompareView::canAutoMerge() const
+{
+	return m_paneCount == 3 && !isModified() && !m_autoMerged;
+}
+
+void TableCompareView::updateAutoMergeAction()
+{
+	if (m_actAutoMerge != nullptr)
+		m_actAutoMerge->setEnabled(canAutoMerge());
+}
+
+void TableCompareView::autoMergeActive()
+{
+	if (canAutoMerge())
+		autoMerge(activeSide());
+}
+
+void TableCompareView::autoMerge(int dst)
+{
+	using lm::automerge::Result;
+	if (m_paneCount < 3 || dst < 0 || dst > 2)
+		return;
+	const int base = 2 - dst;
+	// the encoding and the line ending style (DoMergeValue), neither
+	// marked modified nor undoable, as upstream's setEncoding and
+	// SetCRLFMode
+	const auto encoding = [this](int side) {
+		return std::make_tuple(m_sides[side].unicoding, m_sides[side].codepage, m_sides[side].bom);
+	};
+	const auto [encodingResult, mergedEncoding] =
+		lm::automerge::mergeValue(encoding(0), encoding(1), encoding(2), dst);
+	if (encodingResult == Result::Merged)
+	{
+		std::tie(m_sides[dst].unicoding, m_sides[dst].codepage, m_sides[dst].bom) = mergedEncoding;
+		updateHeader(dst);
+	}
+	lm::automerge::reportEncodingMerge(this, encodingResult);
+	const auto eolStyle = [this](int side) {
+		return std::make_pair(m_sides[side].eol, m_sides[side].mixedEol);
+	};
+	const auto [eolResult, mergedEol] =
+		lm::automerge::mergeValue(eolStyle(0), eolStyle(1), eolStyle(2), dst);
+	if (eolResult == Result::Merged)
+	{
+		m_sides[dst].eol = mergedEol.first;
+		m_sides[dst].mixedEol = mergedEol.second;
+		updateHeader(dst);
+	}
+	lm::automerge::reportEolMerge(this, eolResult);
+
+	// bottom up, the rows of the blocks below staying where they are; one
+	// undoable step
+	const UndoEntry before = captureEntry(dst, 0);
+	int merged = 0;
+	int conflicts = 0;
+	for (int b = static_cast<int>(m_blocks.size()) - 1; b >= 0; --b)
+	{
+		const Block &block = m_blocks[b];
+		if (block.trivial)
+			continue;
+		const int source = lm::automerge::mergeableSource(block.op, dst);
+		if (source >= 0)
+		{
+			spliceRows(block, source, dst);
+			++merged;
+		}
+		if (block.op == OP_DIFF)
+			++conflicts;
+	}
+	if (merged > 0)
+	{
+		pushUndo(before);
+		m_sides[dst].cells.clear();
+		for (const QString &line : m_sides[dst].rawLines)
+			m_sides[dst].cells.push_back(splitRow(line, m_sides[dst].props));
+		setSideModified(dst, true);
+		// FlushAndRescan
+		QString error;
+		runDiff(&error);
+		rebuildModel();
+		setCurrentDiff(-1);
+		m_autoMerged = true;
+		emit rescanned();
+	}
+	// FirstSignificant3wayDiff(THREEWAYDIFFTYPE_CONFLICT)
+	bool conflictShown = false;
+	for (int b = 0; b < static_cast<int>(m_blocks.size()) && !conflictShown; ++b)
+		if (m_blocks[b].op == OP_DIFF && !m_blocks[b].trivial)
 		{
 			gotoDiff(b);
-			return;
+			conflictShown = true;
 		}
-	updateStatus();
+	if (!conflictShown)
+		updateStatus();
+	updateAutoMergeAction();
+	lm::automerge::reportCompleted(this, base, merged, conflicts);
 }
 
 void TableCompareView::copyAllToRight()
@@ -3403,7 +3701,7 @@ void TableCompareView::copyAllFrom(int sourceSide, int targetSide)
 	QString error;
 	runDiff(&error);
 	rebuildModel();
-	m_current = -1;
+	setCurrentDiff(-1);
 	updateStatus();
 	// CopyMultipleList's FlushAndRescan tells when the files are now
 	// identical
@@ -3491,8 +3789,17 @@ void TableCompareView::recompare()
 	QString error;
 	runDiff(&error);
 	rebuildModel();
-	m_current = -1;
+	setCurrentDiff(-1);
 	updateStatus();
+}
+
+QList<int> TableCompareView::modifiedSideIndexes() const
+{
+	QList<int> sides;
+	for (int side = 0; side < m_paneCount; ++side)
+		if (m_sides[side].modified)
+			sides.append(side);
+	return sides;
 }
 
 bool TableCompareView::isModified() const
@@ -3508,6 +3815,7 @@ void TableCompareView::setSideModified(int side, bool modified)
 	const bool was = isModified();
 	m_sides[side].modified = modified;
 	m_actSave->setEnabled(isModified());
+	updateAutoMergeAction();
 	updateStatus();
 	if (was != isModified())
 		emit modifiedChanged(isModified());

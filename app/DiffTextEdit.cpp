@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "DiffTextEdit.h"
+#include "ColorSettings.h"
 
 #include "FindText.h"
 #include "Theme.h"
@@ -263,6 +264,10 @@ DiffTextEdit::DiffTextEdit(QWidget *parent)
 		this, &DiffTextEdit::updateGutter);
 	connect(this, &QPlainTextEdit::cursorPositionChanged,
 		this, &DiffTextEdit::keepCursorOnShownLine);
+	// CCrystalTextView::SetSelection: another selection, the caret's moves
+	// among them, takes the double click's highlight away
+	connect(this, &QPlainTextEdit::cursorPositionChanged, this, &DiffTextEdit::noteSelection);
+	connect(this, &QPlainTextEdit::selectionChanged, this, &DiffTextEdit::noteSelection);
 	// the search marker follows the lines on screen, what they hold, the
 	// text searched for and the theme's colors
 	connect(this, &QPlainTextEdit::updateRequest, this, [this](const QRect &, int dy) {
@@ -965,10 +970,50 @@ void DiffTextEdit::setViewWhitespace(bool on)
 	viewport()->update();
 }
 
+void DiffTextEdit::setGhostLineStyle(int style)
+{
+	if (style == m_ghostLineStyle)
+		return;
+	m_ghostLineStyle = style;
+	viewport()->update();
+}
+
+void DiffTextEdit::paintGhostHatch(QPaintEvent *event)
+{
+	QPainter painter(viewport());
+	const QPointF offset = contentOffset();
+	const int width = viewport()->width();
+	for (QTextBlock block = firstVisibleBlock(); block.isValid(); block = block.next())
+	{
+		const QRectF geometry = blockBoundingGeometry(block).translated(offset);
+		if (geometry.top() > event->rect().bottom())
+			break;
+		if (!block.isVisible() || !isGhostBlock(block) || geometry.bottom() < event->rect().top())
+			continue;
+		// the line's rows, its blank ones of wrap mode included
+		const QRect rect(0, qRound(geometry.top()), width, qRound(geometry.height()));
+		const qreal row = m_layout->rowHeight(block);
+		const QBrush background = lineBackground(block);
+		const QColor hatch = lm::ghostHatchColor(
+			background.style() != Qt::NoBrush ? background.color() : QColor());
+		// fixed to the text: the origin the document's first row has,
+		// scrolled (-m_nOffsetChar * nCharWidth, -m_nTopSubLine * GetLineHeight())
+		const QPoint origin(qRound(offset.x()),
+			qRound(geometry.top() - block.firstLineNumber() * row));
+		lm::drawHatch(painter, rect, hatch, origin, std::max(8, qRound(row) / 2));
+	}
+}
+
 void DiffTextEdit::setEolGlyphs(std::function<QString(const QTextBlock &block)> glyphOf)
 {
 	m_eolGlyphOf = std::move(glyphOf);
 	viewport()->update();
+}
+
+void DiffTextEdit::setLineEols(std::function<QString(const QTextBlock &block)> eolOf)
+{
+	m_lineEolOf = std::move(eolOf);
+	scheduleMarkerRefresh();
 }
 
 void DiffTextEdit::contextMenuEvent(QContextMenuEvent *event)
@@ -1137,6 +1182,28 @@ void DiffTextEdit::mouseDoubleClickEvent(QMouseEvent *event)
 			cursorForPosition(event->position().toPoint()).blockNumber());
 	// the default word selection still applies, like upstream
 	QPlainTextEdit::mouseDoubleClickEvent(event);
+	// OnLButtonDblClk (#3706): the word selected, when it is on one line,
+	// is highlighted wherever it stands as a whole word, in every pane;
+	// none of the user's markers, so neither saved nor listed (the
+	// gutter, upstream's margin, is a widget of its own)
+	noteSelection();
+	const QTextCursor cursor = textCursor();
+	if (cursor.hasSelection()
+		&& document()->findBlock(cursor.selectionStart()) == document()->findBlock(cursor.selectionEnd()))
+	{
+		lm::TextMarkers::instance()->setMarker(lm::TextMarkers::autoSelectionKey(),
+			cursor.selectedText(), lm::FindWholeWord, lm::TextMarkers::DoubleClickColor, false);
+	}
+}
+
+void DiffTextEdit::noteSelection()
+{
+	const QTextCursor cursor = textCursor();
+	const QPair<int, int> selection{ cursor.selectionStart(), cursor.selectionEnd() };
+	if (selection == m_lastSelection)
+		return;
+	m_lastSelection = selection;
+	lm::TextMarkers::instance()->deleteMarker(lm::TextMarkers::autoSelectionKey());
 }
 
 void DiffTextEdit::mouseReleaseEvent(QMouseEvent *event)
@@ -1172,7 +1239,15 @@ QList<QTextEdit::ExtraSelection> DiffTextEdit::markerSelections()
 		if (!block.isVisible())
 			continue;
 		top += blockBoundingRect(block).height();
-		for (const lm::TextMarkers::Stretch &stretch : markers->stretches(block.text()))
+		// GetMarkerTextBlocks(nLineIndex): the lines hidden among them, as
+		// upstream's buffer has them
+		const QTextDocument *doc = document();
+		const auto textOf = [doc](int line) { return doc->findBlockByNumber(line).text(); };
+		const auto eolOf = [this, doc](int line) {
+			return m_lineEolOf ? m_lineEolOf(doc->findBlockByNumber(line)) : QStringLiteral("\n");
+		};
+		for (const lm::TextMarkers::Stretch &stretch
+			: markers->stretches(block.blockNumber(), doc->blockCount(), textOf, eolOf))
 		{
 			QTextEdit::ExtraSelection selection;
 			selection.format.setBackground(lm::markerColor(stretch.color));
@@ -1370,6 +1445,9 @@ void DiffTextEdit::paintEvent(QPaintEvent *event)
 	}
 	if (m_viewWhitespace || m_eolGlyphOf)
 		paintWhitespace(event);
+	// DrawSingleLine ends a ghost line with its hatch, over all of it
+	if (m_ghostLineStyle == 1)
+		paintGhostHatch(event);
 	if (m_hasHiddenLines)
 	{
 		// CCrystalTextView draws a boundary under each shown line that

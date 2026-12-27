@@ -3,7 +3,7 @@
 LibreMerge vendors the comparison engine of **WinMerge**.
 
 - **Origin repository:** https://github.com/WinMerge/winmerge
-- **Commit:** `f2f5ef1e8475a44f572550e348ef8a1f9b8f368d` (master, 2026-11-30)
+- **Commit:** `025783931ee4e6c01d3791108f4557cec4073048` (master, 2026-12-21)
 - **License of vendored code:** GPL-2.0-or-later (original SPDX headers preserved in every file). `Externals/xdiff` is LGPL-2.1 (from git's LibXDiff fork). `Src/diffutils` is GPLv2+ (© Free Software Foundation).
 - **LibreMerge as a whole:** GPL-3.0-or-later (a valid downstream license of GPL-2.0-or-later + compatible with Qt 6 / LGPLv3).
 
@@ -15,11 +15,12 @@ LibreMerge vendors the comparison engine of **WinMerge**.
 | `engine/Externals/xdiff/` | `Externals/xdiff/` | git's xdiff (histogram/patience algorithms) |
 | `engine/Src/CompareEngines/` | `Src/CompareEngines/` | Folder-compare methods (byte, binary, time/size, existence, quick) |
 | `engine/Src/FilterEngine/` | `Src/FilterEngine/` | Filter expression language (re2c lexer, lemon parser) |
-| `engine/Src/*.{cpp,h}` | `Src/*.{cpp,h}` | Diff orchestration: `DiffWrapper`, `DiffList`, `DirScan`, `DiffContext`, `FolderCmp`, `DirTravel`, moved-block detection, `stringdiffs`, file/line/substitution filters, `codepage_detect`, `TableProps` (the table layout `DiffWrapper` takes), `TreeSitterParser` (Tree-sitter highlighting and comment detection), `OptionsEditorSyntax` (the extensions of each file type, Options > Editor > Syntax), `OptionsProject` (what a project file brings in and keeps, Options > Project), `OptionsDiffColors`, `OptionsDirColors`, `OptionsSyntaxColors` and `OptionsCustomColors` (the color options a color scheme fills) |
+| `engine/Src/*.{cpp,h}` | `Src/*.{cpp,h}` | Diff orchestration: `DiffWrapper`, `DiffList`, `DirScan`, `DiffContext`, `FolderCmp`, `DirTravel`, moved-block detection, `stringdiffs`, file/line/substitution filters, `codepage_detect`, `TableProps` (the table layout `DiffWrapper` takes), `TreeSitterParser` (Tree-sitter highlighting and comment detection), `OptionsEditorSyntax` (the extensions of each file type, Options > Editor > Syntax, where the SQL dialect moves the `sql` extension between the SQL, PostgreSQL and MySQL types as `PropEditorSyntax::MoveSqlExtension` does), `OptionsProject` (what a project file brings in and keeps, Options > Project), `OptionsDiffColors`, `OptionsDirColors`, `OptionsSyntaxColors` and `OptionsCustomColors` (the color options a color scheme fills) |
 | `engine/Src/Common/` | `Src/Common/` | Portable utilities: `unicoder`, `UnicodeString`, `UniFile`, `paths`, `OptionsMgr`/`IniOptionsMgr`, `charsets`, `TempFile` support |
 | `tests/` | `Testing/GoogleTest/` | Upstream unit tests for the engine + `TestData/` |
 | `engine/Externals/crystaledit/editlib/` | `Externals/crystaledit/editlib/` | The editor's language definitions (`TextDefinition`), its built-in parsers and `SyntaxColors` (the editor's colors and their defaults) |
 | `tests/SyntaxParsers/CobolParser_test.cpp` | `Externals/crystaledit/test/cobolTests.cpp` | The COBOL parser's test, moved from Visual Studio's framework to GoogleTest |
+| `tests/SyntaxParsers/SqlParser_test.cpp` | `Externals/crystaledit/test/SqlTests.cpp` | The SQL parser's test (its T-SQL, PostgreSQL and MySQL dialects), moved the same way |
 | `ColorSchemes/` | `ColorSchemes/` | WinMerge's seven color schemes (Options > Colors > Color Schemes), byte for byte; `VS Dark.ini` is rkodey's [winmerge-visual-studio-dark](https://github.com/rkodey/winmerge-visual-studio-dark), as WinMerge ships it |
 | `engine/Externals/tree-sitter/` | `Externals/tree-sitter/` | [Tree-sitter](https://github.com/tree-sitter/tree-sitter)'s runtime, 0.25.10, as WinMerge vendors it (`lib.c` builds it) — MIT, its Unicode headers under ICU's license |
 | `engine/Externals/winimerge/src/WinIMergeLib/` | [WinMerge/winimerge](https://github.com/WinMerge/winimerge) `src/WinIMergeLib/` @ `10e78f722` (the commit WinMerge pins) | Image-compare core: `ImgDiffBuffer.hpp` (block diff, overlay, blink, wipe), `ImgMergeBuffer.hpp` (copy diff, undo, save), `Diff.hpp` (embedded xdiff for insertion/deletion alignment) — GPL-2.0-or-later |
@@ -155,18 +156,21 @@ comment, which Qt Linguist shows next to it:
   ones a native speaker's review matters most for;
 - `WinMerge's catalog leaves this text in English: translated for
   LibreMerge.` marks a text WinMerge has but its translators have not
-  reached. The Catalan catalog has many of them;
+  reached. The Catalan catalog has many of them; since the sync of
+  December 2026 such a text stays in English, as WinMerge shows it,
+  and its note reads `WinMerge's catalog leaves this text in English,
+  and so does LibreMerge.`;
 - `Changed in a native speaker's review; WinMerge's is "…".` marks a
   text of WinMerge's that a native speaker's review replaced, and an own
   text a review reworded says so in its note.
 
 | Catalog | WinMerge's, unchanged | Fitted | LibreMerge's own | Left in English upstream | Changed in review |
 |---|---|---|---|---|---|
-| German | 910 | 239 | 272 | 0 | 4 |
-| Spanish | 891 | 253 | 272 | 9 | 0 |
-| Catalan | 557 | 245 | 272 | 351 | 0 |
-| French | 909 | 251 | 265 | 0 | 0 |
-| Simplified Chinese | 901 | 197 | 265 | 0 | 62 |
+| German | 951 | 243 | 271 | 0 | 4 |
+| Spanish | 932 | 257 | 271 | 9 | 0 |
+| Catalan | 583 | 251 | 271 | 364 | 0 |
+| French | 950 | 255 | 264 | 0 | 0 |
+| Simplified Chinese | 942 | 201 | 264 | 0 | 62 |
 
 The texts WinMerge's translators wrote stay as they are, the odd ones
 included: a text follows WinMerge's wording until a review says
@@ -295,6 +299,19 @@ on the one of macOS and Linux:
 - In a file whose lines end in more than one way, a line typed in ends as
   the line it was split from, or as most of the file's lines; upstream's
   take Windows' ending (`GetDefaultEol` of `CRLFSTYLE::MIXED`).
+- Auto Merge into a read-only pane (`-wm -am`) merges nothing and says
+  0 merges, counting the conflicts, as the image comparison's
+  `CopyDiff3Way` does. Upstream's `CMergeDoc::DoAutoMerge` copies with
+  `ListCopy`, which the read-only buffer refuses in silence, and still
+  reports every block as merged, changes the pane's encoding and line
+  endings, and greys the command out.
+- Auto Merge is offered again once the files are reloaded. Upstream
+  resets `m_bAutoMerged` only when the last undo is undone, so after a
+  reload (`OnFileReload`) the command stays greyed out in that window.
+- `-al`, `-am` and `-ar` on two images do nothing, as on two text files.
+  Upstream's `CMainFrame::ShowImgMergeDoc` runs `DoAutoMerge` for any
+  number of panes, and two images get "Automatic merge completed" with
+  three pane roles.
 
 The command line (`app/CommandLine.*`) reads WinMerge's switches after
 `MergeCmdLineInfo`, from the arguments as the shell splits them rather
@@ -319,7 +336,10 @@ than from one line of text:
   under keys of its own by WinMerge's names as well
   (`app/Settings.cpp`);
 - unattended, closing does not ask before closing several tabs: upstream
-  answers that question Cancel and so never closes.
+  answers that question Cancel and so never closes;
+- unattended, `-o` takes the one modified side of a table or an image
+  comparison too (after `-am`, say), as upstream's frames save it; it
+  took the text comparison's only.
 
 A folder comparison without its subfolders ("Include subfolders" off,
 `-r-`) lists the top folders' items, a subfolder among them with no
@@ -356,7 +376,10 @@ upstream's rules: a line's background and text in a difference
 included), the word differences (`GetAdditionalTextBlocks`), the margin
 and its numbers (`DrawMargin`), the folder items by result
 (`CDirView::GetColors`, `OPT_DIRCLR_USE_COLORS`), the location pane on
-`COLORINDEX_WHITESPACE`. Where Windows is in upstream's way:
+`COLORINDEX_WHITESPACE`, the hatch over the ghost lines of the text and
+table panes and of the HTML report (`DrawSingleLine`, `DrawHatch`,
+`OPT_DELETED_LINE_STYLE`, on as upstream's starts). Where Windows is in
+upstream's way:
 
 - `GetSysColor` (`ports/posix_compat.h`, the indexes in
   `ports/windows.h`) is answered by the application: the scheme's own
@@ -399,17 +422,22 @@ folder says how they were converted.
 
 - **All MFC GUI code** (`*Dlg`, `*Bar`, `*Menu`, `*View`, `*Frm`, `*Doc`, `Src/Common` widgets): MFC is Windows-only and non-redistributable. The UI is rebuilt in Qt.
 - `Src/CompareEngines/ImageCompare.cpp`: thin wrapper around the WinIMerge Win32 DLL. LibreMerge keeps the engine Qt-free with a hook (`ports/image_compare_stub.cpp`) that the Qt app fills in with the ported image core at startup.
-- `Src/FileTransform.cpp`: the plugins it runs are COM/ActiveX, Windows-only. `ports/file_transform_posix.cpp` carries over its pipeline parsing and its line expressions (the `le:` items, which a table comparison's Ignore This Column puts in the prediffer), and refuses a plugin by name.
+- `Src/FileTransform.cpp`: the plugins it runs are COM/ActiveX, Windows-only. `ports/file_transform_posix.cpp` carries over its pipeline parsing and its line expressions (the `le:` items, which a table comparison's Ignore This Column puts in the prediffer), run as unpackers, prediffers and aligners, and refuses a plugin by name; the built-in aligners (`PreventBlankLineMatch` and the others) are line expressions too, but they are reached by their names, which only the plugin loader resolves.
 - WinMerge/tree-sitter-grammars' `build-grammars.ps1` (MSVC and PowerShell): the grammars build with CMake instead (see Tree-sitter grammars above).
 - `Src/Common/ExConverter.cpp`: Windows' MLang (`IMultiLanguage2`) converts and detects encodings there. `ports/exconverter_icu.cpp` does both over ICU, and the Codepage page names ICU where upstream names mlang.dll: the detector's auto-select type keeps the most likely of ICU's matches in its language (Japanese, Korean, Simplified or Traditional Chinese), which mlang detects among. The codepages offered are those ICU converts, named as the engine's charset table names them, where mlang gives Windows' descriptions.
 - `Src/TableProps.cpp`: it reads the Compare > Table patterns from WinMerge's options; LibreMerge keeps that page's settings in the Qt app, which answers `MakeTablePropertiesByFileName` through a hook (`ports/table_props_posix.cpp`).
 - **frhed** (hex editor): GPL-2.0-**only**, incompatible with GPLv3 distribution. The binary comparison (`app/HexView.*`) is LibreMerge's own editor, written after the behavior of the heksedit control WinMerge embeds without taking any of its code; WinMerge's own `CHexMergeDoc`, `CHexMergeView` and `CHexMergeFrame` (GPL-2.0-or-later) are what `app/HexCompareView.*` follows.
 - **7-Zip `Rar*` codecs**: unRAR license restriction is GPL-incompatible (archive support will use libarchive, without RAR).
 - **winwebdiff**: depends on WebView2 (proprietary, Windows-only).
+- **The merge result pane** (`Src/MergeDocResultPane.cpp`, WinMerge's
+  #3515): not ported yet. Merge > Auto Merge and `-al`, `-am`, `-ar`
+  work as upstream's do with `Settings/MergeResultPaneEnabled` off, the
+  destination pane taking the merge, and Start Merge Session is not
+  offered.
 - `*.vcxitems` / `*.sln`: Visual Studio build files, replaced by CMake.
 - `Src/ProjectFile.{cpp,h}`: written again in `app/ProjectFile.*` over Qt's
   XML stream classes, with upstream's elements in upstream's order and its
-  rules for what is written. The unpacker and prediffer elements are left
+  rules for what is written. The unpacker, prediffer and aligner elements are left
   out, and so is the Plugins row of Options > Project (`OptionsProject`
   keeps its settings): the plugins are COM (see `FileTransform.cpp`).
 

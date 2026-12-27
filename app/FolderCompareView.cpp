@@ -23,6 +23,7 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QDir>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -51,6 +52,44 @@
 
 namespace
 {
+
+std::function<QString(const QString &, const QString &)> &destinationChooser()
+{
+	static std::function<QString(const QString &, const QString &)> chooser;
+	return chooser;
+}
+
+/** FormatMenuItemString and FormatMenuItemStringTo's texts: the first when
+    every selected item is counted, the second when some are not; by
+    upstream's SIDE_TYPE of the source, then of the target (3 for "to..."). */
+struct CopyItemText
+{
+	int source;
+	int target;
+	const char *all;
+	const char *some;
+	const char *name;
+};
+const CopyItemText kCopyItems[] = {
+	{ 0, 1, QT_TRANSLATE_NOOP("FolderCompareView", "Left to Middle (%1)"),
+		QT_TRANSLATE_NOOP("FolderCompareView", "Left to Middle (%1 of %2)"), "copyLeftToMiddle" },
+	{ 0, 2, QT_TRANSLATE_NOOP("FolderCompareView", "Left to Right (%1)"),
+		QT_TRANSLATE_NOOP("FolderCompareView", "Left to Right (%1 of %2)"), "copyLeftToRight" },
+	{ 0, 3, QT_TRANSLATE_NOOP("FolderCompareView", "Left to... (%1)"),
+		QT_TRANSLATE_NOOP("FolderCompareView", "Left to... (%1 of %2)"), "copyLeftTo" },
+	{ 1, 0, QT_TRANSLATE_NOOP("FolderCompareView", "Middle to Left (%1)"),
+		QT_TRANSLATE_NOOP("FolderCompareView", "Middle to Left (%1 of %2)"), "copyMiddleToLeft" },
+	{ 1, 2, QT_TRANSLATE_NOOP("FolderCompareView", "Middle to Right (%1)"),
+		QT_TRANSLATE_NOOP("FolderCompareView", "Middle to Right (%1 of %2)"), "copyMiddleToRight" },
+	{ 1, 3, QT_TRANSLATE_NOOP("FolderCompareView", "Middle to... (%1)"),
+		QT_TRANSLATE_NOOP("FolderCompareView", "Middle to... (%1 of %2)"), "copyMiddleTo" },
+	{ 2, 1, QT_TRANSLATE_NOOP("FolderCompareView", "Right to Middle (%1)"),
+		QT_TRANSLATE_NOOP("FolderCompareView", "Right to Middle (%1 of %2)"), "copyRightToMiddle" },
+	{ 2, 0, QT_TRANSLATE_NOOP("FolderCompareView", "Right to Left (%1)"),
+		QT_TRANSLATE_NOOP("FolderCompareView", "Right to Left (%1 of %2)"), "copyRightToLeft" },
+	{ 2, 3, QT_TRANSLATE_NOOP("FolderCompareView", "Right to... (%1)"),
+		QT_TRANSLATE_NOOP("FolderCompareView", "Right to... (%1 of %2)"), "copyRightTo" },
+};
 
 enum Column
 {
@@ -894,10 +933,47 @@ void FolderCompareView::buildContextMenu(QMenu *menu)
 		}
 	};
 
+	// upstream's Copy submenu: to another side and to a folder picked
+	// for it, each with how many of the selected items it takes
+	// (CDirView::DoUpdateDirCopy, OnUpdateCtxtDirCopyTo)
+	{
+		const bool busy = m_job != nullptr;
+		const QList<QTreeWidgetItem *> selected = m_tree->selectedItems();
+		int on[3] = {};
+		for (QTreeWidgetItem *row : selected)
+			for (int side = 0; side < m_sides; ++side)
+				on[side] += sidePath(row, side).isEmpty() ? 0 : 1;
+		const int total = static_cast<int>(selected.size());
+		QMenu *copy = menu->addMenu(tr("&Copy"));
+		copy->setObjectName(QStringLiteral("copyMenu"));
+		for (const CopyItemText &item : kCopyItems)
+		{
+			// the sides of this comparison, by upstream's SIDE_TYPE
+			int src = -1, dst = -1;
+			for (int side = 0; side < m_sides; ++side)
+			{
+				if (sideType(side) == item.source)
+					src = side;
+				if (sideType(side) == item.target)
+					dst = side;
+			}
+			if (src < 0 || (item.target != 3 && dst < 0))
+				continue;
+			const int count = on[src];
+			QAction *action = copy->addAction(count == total
+				? tr(item.all).arg(count) : tr(item.some).arg(count).arg(total));
+			action->setObjectName(QLatin1String(item.name));
+			action->setEnabled(!busy && count > 0);
+			if (item.target == 3)
+				connect(action, &QAction::triggered, this, [this, src]() { copySelectedTo(src); });
+			else
+				connect(action, &QAction::triggered, this,
+					[this, src, dst]() { copySelected(src, dst); });
+		}
+	}
+
 	if (m_sides == 2)
 	{
-		menu->addAction(m_actCopyRight);
-		menu->addAction(m_actCopyLeft);
 		menu->addSeparator();
 		menu->addAction(m_actDeleteLeft);
 		menu->addAction(m_actDeleteRight);
@@ -921,18 +997,6 @@ void FolderCompareView::buildContextMenu(QMenu *menu)
 		anyAllSides = anyAllSides || all;
 	}
 
-	const int directions[6][2] = {
-		{ 0, 1 }, { 0, 2 }, { 1, 0 }, { 1, 2 }, { 2, 0 }, { 2, 1 },
-	};
-	for (const auto &dir : directions)
-	{
-		const int src = dir[0], dst = dir[1];
-		QAction *action = menu->addAction(
-			tr("Copy %1 to %2").arg(sideName(src), sideName(dst)));
-		action->setEnabled(!busy && anySide[src]);
-		connect(action, &QAction::triggered, this,
-			[this, src, dst]() { copySelected(src, dst); });
-	}
 	menu->addSeparator();
 	for (int side = 0; side < 3; ++side)
 	{
@@ -954,6 +1018,22 @@ void FolderCompareView::copyRowForTest(const QString &name, int sourceSide,
 {
 	if (QTreeWidgetItem *row = findRowByName(name))
 		copyRows({ row }, sourceSide, targetSide);
+}
+
+void FolderCompareView::copyRowsToForTest(const QStringList &names,
+	int sourceSide, const QString &destination)
+{
+	QList<QTreeWidgetItem *> rows;
+	for (const QString &name : names)
+		if (QTreeWidgetItem *row = findRowByName(name))
+			rows.append(row);
+	copyRowsTo(rows, sourceSide, destination);
+}
+
+void FolderCompareView::setDestinationChooserForTest(
+	std::function<QString(const QString &title, const QString &start)> chooser)
+{
+	destinationChooser() = std::move(chooser);
 }
 
 void FolderCompareView::deleteRowForTest(const QString &name,
@@ -1339,6 +1419,21 @@ void FolderCompareView::applyDisplayFilter()
 	QGuiApplication::restoreOverrideCursor();
 }
 
+void FolderCompareView::setDisplayFileFilter(const QString &filter)
+{
+	m_displayFilter.setMask(filter);
+}
+
+void FolderCompareView::syncDisplayFileFilterUI()
+{
+	ensureFilterBar();
+	m_filterBar->setFilterText(m_displayFilter.mask());
+	// CBN_EDITCHANGE: the field checked and no longer applied
+	m_filterBar->setFilterApplied(false);
+	if (!m_displayFilter.mask().isEmpty() && m_displayFilter.errors().isEmpty())
+		m_filterBar->setFilterApplied(true);
+}
+
 QString FolderCompareView::columnRegistryName(int column) const
 {
 	switch (column)
@@ -1710,6 +1805,11 @@ QString FolderCompareView::sideName(int side) const
 	return side == 0 ? tr("left") : tr("right");
 }
 
+int FolderCompareView::sideType(int side) const
+{
+	return m_sides == 3 ? side : (side == 0 ? 0 : 2);
+}
+
 void FolderCompareView::copySelected(int sourceSide, int targetSide)
 {
 	QList<QTreeWidgetItem *> rows;
@@ -1760,6 +1860,95 @@ void FolderCompareView::copyRows(const QList<QTreeWidgetItem *> &rows,
 		if (lm::copyRecursively(src, dst))
 			updateRowFromDisk(row);
 		else
+			++failures;
+	}
+	if (failures > 0)
+		lm::warning(this, tr("LibreMerge"),
+			tr("%n item(s) could not be copied.", nullptr, failures));
+	updateActions();
+}
+
+void FolderCompareView::copySelectedTo(int sourceSide)
+{
+	QList<QTreeWidgetItem *> rows;
+	for (QTreeWidgetItem *row : m_tree->selectedItems())
+		if (!sidePath(row, sourceSide).isEmpty())
+			rows.append(row);
+	if (rows.isEmpty())
+		return;
+
+	// DoDirActionTo: the folder, from the last one copied into
+	const int type = sideType(sourceSide);
+	const QString title = type == 0 ? tr("Left Side - Select Destination Folder:")
+		: type == 1 ? tr("Middle Side - Select Destination Folder:")
+		: tr("Right Side - Select Destination Folder:");
+	const QString destination = destinationChooser()
+		? destinationChooser()(title, m_lastCopyFolder)
+		: QFileDialog::getExistingDirectory(this, title, m_lastCopyFolder);
+	if (destination.isEmpty())
+		return;
+	m_lastCopyFolder = destination;
+	// in the sandbox, what Qt was given for it, for the copies
+	lm::holdAccess(destination);
+
+	// ConfirmAndPerformActions: the question of a copy to another side,
+	// the folder in place of the side
+	const QString direction = sideName(sourceSide)
+		+ QString::fromUtf8(" \xE2\x86\x92 ") + QDir::toNativeSeparators(destination);
+	const QString question = lm::useRecycleBin()
+		? tr("Copy %n item(s) (%1)? Overwritten files go to the Trash.", nullptr, rows.size())
+		: tr("Copy %n item(s) (%1)? Overwritten files are deleted.", nullptr, rows.size());
+	if (lm::question(this, tr("LibreMerge"), question.arg(direction)) != QMessageBox::Yes)
+		return;
+
+	copyRowsTo(rows, sourceSide, destination);
+}
+
+void FolderCompareView::copyRowsTo(const QList<QTreeWidgetItem *> &rows,
+	int sourceSide, const QString &destination)
+{
+	// CopyOrMoveItemTo: each item by its name in the folder, a folder
+	// with all it holds; a file to be written over backed up first, as a
+	// copy to a side does
+	QStringList sources, targets;
+	for (QTreeWidgetItem *row : rows)
+	{
+		const QString src = sidePath(row, sourceSide);
+		if (src.isEmpty())
+			continue;
+		const QString dst = QDir(destination).filePath(QFileInfo(src).fileName());
+		if (sources.contains(src) && targets.contains(dst))
+			continue; // FileActionScript::RemoveDuplicates
+		sources.append(src);
+		targets.append(dst);
+	}
+	for (int i = 0; i < sources.size(); ++i)
+	{
+		if (QFileInfo(sources.at(i)).isDir())
+			continue;
+		if (!lm::createBackup(this, true, targets.at(i)))
+		{
+			lm::showError(this, tr("Error backing up file"));
+			return;
+		}
+	}
+
+	int failures = 0;
+	for (int i = 0; i < sources.size(); ++i)
+	{
+		// the shell's copy refuses an item onto itself and a folder into
+		// itself; here the first would send the item to the Trash and the
+		// second would never end
+		const QString src = QFileInfo(sources.at(i)).canonicalFilePath();
+		const QString dstFolder = QFileInfo(destination).canonicalFilePath();
+		const QString dst = dstFolder + QLatin1Char('/') + QFileInfo(src).fileName();
+		if (src.isEmpty() || dstFolder.isEmpty() || dst == src
+			|| (QFileInfo(src).isDir() && (dstFolder + QLatin1Char('/')).startsWith(src + QLatin1Char('/'))))
+		{
+			++failures;
+			continue;
+		}
+		if (!lm::copyRecursively(sources.at(i), targets.at(i)))
 			++failures;
 	}
 	if (failures > 0)

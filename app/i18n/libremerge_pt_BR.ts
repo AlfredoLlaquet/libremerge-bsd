@@ -45,6 +45,58 @@
     </message>
 </context>
 <context>
+    <name>AutoMerge</name>
+    <message>
+        <source>Base File</source>
+        <translation>Arquivo Base</translation>
+    </message>
+    <message>
+        <source>Theirs File</source>
+        <translation>O Arquivo Deles</translation>
+    </message>
+    <message>
+        <source>Mine File</source>
+        <translation>Meu Arquivo</translation>
+    </message>
+    <message>
+        <source>Pane roles: Left=%1, Middle=%2, Right=%3</source>
+        <translation>Funções dos painéis: Esquerda=%1, Meio=%2, Direita=%3</translation>
+    </message>
+    <message>
+        <source>Codepage change merged.</source>
+        <translatorcomment>WinMerge&apos;s, with Mesclar, the Merge menu&apos;s word, for its Unir.</translatorcomment>
+        <translation>Alteração de página de código mesclada.</translation>
+    </message>
+    <message>
+        <source>Codepage changes are conflicting.</source>
+        <translation>As alterações de página de código estão em conflito.</translation>
+    </message>
+    <message>
+        <source>EOL change merged.</source>
+        <translatorcomment>WinMerge&apos;s, with Mesclar, the Merge menu&apos;s word, for its Unir.</translatorcomment>
+        <translation>Alteração de caractere EOL mesclada.</translation>
+    </message>
+    <message>
+        <source>EOL changes are conflicting.</source>
+        <translation>As alterações de caractere EOL estão em conflito.</translation>
+    </message>
+    <message>
+        <source>Automatic merge completed.
+
+%1
+
+Automatic merges: %2
+Unresolved conflicts: %3</source>
+        <translatorcomment>WinMerge&apos;s, with Mesclar, the Merge menu&apos;s word, for its Unir.</translatorcomment>
+        <translation>Mesclagem automática completada.
+
+%1
+
+Mesclagens automáticas: %2
+Conflitos não resolvidos: %3</translation>
+    </message>
+</context>
+<context>
     <name>ComparisonResultFilterDialog</name>
     <message>
         <source>Filter by Comparison Result</source>
@@ -232,6 +284,11 @@
         <translation>Copiar Tudo para a Esquerda</translation>
     </message>
     <message>
+        <source>Auto Merge</source>
+        <translatorcomment>After WinMerge&apos;s &quot;\nAuto Merge (Ctrl+Alt+M)&quot; (&quot;União Automática&quot; there), with Mesclar, the Merge menu&apos;s word.</translatorcomment>
+        <translation>Mesclagem Automática</translation>
+    </message>
+    <message>
         <source>Undo</source>
         <translation>Desfazer</translation>
     </message>
@@ -353,6 +410,10 @@
             <numerusform>%n diferença encontrada</numerusform>
             <numerusform>%n diferenças encontradas</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>, Word Diff. %1 of %2</source>
+        <translation>, Dif. Palavras %1 de %2</translation>
     </message>
     <message>
         <source>  • unsaved changes</source>
@@ -1618,6 +1679,23 @@ O arquivo pode ser somente leitura.</translation>
         <translation>Encontrar a &amp;Anterior</translation>
     </message>
     <message>
+        <source>&amp;Mark All</source>
+        <translation>&amp;Marcar Todos</translation>
+    </message>
+    <message>
+        <source>Mark All with Marker &amp;2</source>
+        <translation>Marcar Todos com Marcador &amp;2</translation>
+    </message>
+    <message>
+        <source>Mark All with Marker &amp;3</source>
+        <translation>Marcar Todos com Marcador &amp;3</translation>
+    </message>
+    <message>
+        <source>Clear &amp;Highlights</source>
+        <translatorcomment>After WinMerge&apos;s &quot;Limpar Destaques&quot;.</translatorcomment>
+        <translation>Limpar &amp;Destaques</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
@@ -1741,10 +1819,6 @@ O arquivo pode ser somente leitura.</translation>
         <translation>Com o &amp;Editor Externo</translation>
     </message>
     <message>
-        <source>Copy %1 to %2</source>
-        <translation>Copiar %1 para %2</translation>
-    </message>
-    <message>
         <source>Delete %1</source>
         <translation>Excluir %1</translation>
     </message>
@@ -1763,6 +1837,18 @@ O arquivo pode ser somente leitura.</translation>
     <message>
         <source>right</source>
         <translation>direita</translation>
+    </message>
+    <message>
+        <source>Left Side - Select Destination Folder:</source>
+        <translation>Lado Esquerdo - Selecionar Pasta de Destino:</translation>
+    </message>
+    <message>
+        <source>Middle Side - Select Destination Folder:</source>
+        <translation>Lado do Meio - Selecionar Pasta de Destino:</translation>
+    </message>
+    <message>
+        <source>Right Side - Select Destination Folder:</source>
+        <translation>Lado Direito - Selecionar Pasta de Destino:</translation>
     </message>
     <message numerus="yes">
         <source>%n item(s) could not be deleted.</source>
@@ -1800,6 +1886,78 @@ Clique em Permitir para dá-la, ou escolha uma pasta acima dela.</translation>
         <translation>Cancelar</translation>
     </message>
     <message>
+        <source>Left to Middle (%1)</source>
+        <translation>Da Esquerda para o Meio (%1)</translation>
+    </message>
+    <message>
+        <source>Left to Middle (%1 of %2)</source>
+        <translation>Da Esquerda para o Meio (%1 de %2)</translation>
+    </message>
+    <message>
+        <source>Left to Right (%1)</source>
+        <translation>Da Esquerda para a Direita (%1)</translation>
+    </message>
+    <message>
+        <source>Left to Right (%1 of %2)</source>
+        <translation>Da Esquerda para a Direita (%1 de %2)</translation>
+    </message>
+    <message>
+        <source>Left to... (%1)</source>
+        <translation>Da Esquerda para... (%1)</translation>
+    </message>
+    <message>
+        <source>Left to... (%1 of %2)</source>
+        <translation>Da Esquerda para... (%1 de %2)</translation>
+    </message>
+    <message>
+        <source>Middle to Left (%1)</source>
+        <translation>Do Meio para a Esquerda (%1)</translation>
+    </message>
+    <message>
+        <source>Middle to Left (%1 of %2)</source>
+        <translation>Do Meio para a Esquerda (%1 de %2)</translation>
+    </message>
+    <message>
+        <source>Middle to Right (%1)</source>
+        <translation>Do Meio para a Direita (%1)</translation>
+    </message>
+    <message>
+        <source>Middle to Right (%1 of %2)</source>
+        <translation>Do Meio para a Direita (%1 de %2)</translation>
+    </message>
+    <message>
+        <source>Middle to... (%1)</source>
+        <translation>Do Meio para... (%1)</translation>
+    </message>
+    <message>
+        <source>Middle to... (%1 of %2)</source>
+        <translation>Do Meio para... (%1 de %2)</translation>
+    </message>
+    <message>
+        <source>Right to Middle (%1)</source>
+        <translation>Da Direita para o Meio (%1)</translation>
+    </message>
+    <message>
+        <source>Right to Middle (%1 of %2)</source>
+        <translation>Da Direita para o Meio (%1 de %2)</translation>
+    </message>
+    <message>
+        <source>Right to Left (%1)</source>
+        <translation>Da Direita para a Esquerda (%1)</translation>
+    </message>
+    <message>
+        <source>Right to Left (%1 of %2)</source>
+        <translation>Da Direita para a Esquerda (%1 de %2)</translation>
+    </message>
+    <message>
+        <source>Right to... (%1)</source>
+        <translation>Da Direita para... (%1)</translation>
+    </message>
+    <message>
+        <source>Right to... (%1 of %2)</source>
+        <translation>Da Direita para... (%1 de %2)</translation>
+    </message>
+    <message>
         <source>Cancelling…</source>
         <translation>Cancelando…</translation>
     </message>
@@ -1826,6 +1984,10 @@ Clique em Permitir para dá-la, ou escolha uma pasta acima dela.</translation>
     <message>
         <source>Cancelled — partial results. </source>
         <translation>Cancelado — resultados parciais. </translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>&amp;Copiar</translation>
     </message>
     <message numerus="yes">
         <source>Copy %n item(s) (%1)? Overwritten files are deleted.</source>
@@ -2645,6 +2807,11 @@ Clique em Permitir para dá-la, ou escolha uma pasta acima dela.</translation>
     <message>
         <source>Copy All to Left</source>
         <translation>Copiar Tudo para a Esquerda</translation>
+    </message>
+    <message>
+        <source>Auto Merge</source>
+        <translatorcomment>After WinMerge&apos;s &quot;\nAuto Merge (Ctrl+Alt+M)&quot; (&quot;União Automática&quot; there), with Mesclar, the Merge menu&apos;s word.</translatorcomment>
+        <translation>Mesclagem Automática</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -3521,6 +3688,11 @@ Clique em Permitir para dá-la, ou escolha uma pasta acima dela.</translation>
     <message>
         <source>Copy All to Le&amp;ft</source>
         <translation>Copiar Tudo para a E&amp;squerda</translation>
+    </message>
+    <message>
+        <source>A&amp;uto Merge</source>
+        <translatorcomment>After WinMerge&apos;s &quot;A&amp;uto Merge\tCtrl+Alt+M&quot; (&quot;&amp;Unir Automaticamente&quot; there), with this menu&apos;s Mesclar and the M: the U is &quot;Diferença At&amp;ual&quot;&apos;s.</translatorcomment>
+        <translation>Mesclar Auto&amp;maticamente</translation>
     </message>
     <message>
         <source>S&amp;wap Panes</source>
@@ -4601,10 +4773,6 @@ Checando identidade binária...</translation>
         <translation>Margem:</translation>
     </message>
     <message>
-        <source>Search Marker:</source>
-        <translation>Marcador de Busca:</translation>
-    </message>
-    <message>
         <source>User Defined Marker 1:</source>
         <translation>Marcador 1 Definido pelo Usuário:</translation>
     </message>
@@ -4815,6 +4983,18 @@ Checando identidade binária...</translation>
     <message>
         <source>W&amp;ord break characters:</source>
         <translation>C&amp;aracteres de quebra de palavra:</translation>
+    </message>
+    <message>
+        <source>&amp;SQL dialect:</source>
+        <translation>Dialeto &amp;SQL:</translation>
+    </message>
+    <message>
+        <source>Find Highlight:</source>
+        <translation>Procurar Destaque:</translation>
+    </message>
+    <message>
+        <source>Double Click Highlight:</source>
+        <translation>Duplo Clique no Destaque:</translation>
     </message>
     <message>
         <source>Items saved to or restored from the project file:</source>
@@ -5075,6 +5255,10 @@ $linenum: Número da linha atual do cursor</translation>
     <message>
         <source>none</source>
         <translation>nenhum</translation>
+    </message>
+    <message>
+        <source>&amp;Hatch deleted lines</source>
+        <translation>&amp;Hachurar linhas apagadas</translation>
     </message>
     <message>
         <source>View &amp;Settings...</source>
@@ -5656,6 +5840,11 @@ Clique em Permitir para que ele abra a pasta mostrada, ou escolha uma pasta acim
         <translation>Copiar Tudo para a Esquerda</translation>
     </message>
     <message>
+        <source>Auto Merge</source>
+        <translatorcomment>After WinMerge&apos;s &quot;\nAuto Merge (Ctrl+Alt+M)&quot; (&quot;União Automática&quot; there), with Mesclar, the Merge menu&apos;s word.</translatorcomment>
+        <translation>Mesclagem Automática</translation>
+    </message>
+    <message>
         <source>Undo</source>
         <translation>Desfazer</translation>
     </message>
@@ -5732,6 +5921,10 @@ Clique em Permitir para que ele abra a pasta mostrada, ou escolha uma pasta acim
         <translation>&amp;Restaurar Tudo</translation>
     </message>
     <message>
+        <source>E&amp;xclude This Column from Alignment</source>
+        <translation>E&amp;xcluir Esta Coluna do Alinhamento</translation>
+    </message>
+    <message>
         <source>&amp;Filter by This Column</source>
         <translation>&amp;Filtrar por Esta Coluna</translation>
     </message>
@@ -5769,6 +5962,10 @@ Clique em Permitir para que ele abra a pasta mostrada, ou escolha uma pasta acim
             <numerusform>%n diferença encontrada</numerusform>
             <numerusform>%n diferenças encontradas</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>, Word Diff. %1 of %2</source>
+        <translation>, Dif. Palavras %1 de %2</translation>
     </message>
     <message>
         <source>  •  delimiter: %1</source>

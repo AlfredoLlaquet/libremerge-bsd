@@ -147,6 +147,7 @@ run_one selftest-folder3
 run_one selftest-service
 run_one selftest-marker
 run_one selftest-folder-sync
+run_one selftest-folder-copy-to
 run_one selftest-folder3-ops
 run_one selftest-folder-content
 run_one selftest-compare-methods
@@ -165,6 +166,7 @@ for lang in pt_BR de es ca fr zh_CN; do
 done
 # LM4BSD END
 run_one selftest-about
+run_one selftest-window-icon
 run_one selftest-options
 run_one selftest-general-options
 run_one selftest-tab-close
@@ -226,6 +228,8 @@ run_one selftest-table "$TMP/left.csv" "$TMP/right.csv"
 run_one selftest-image "$TMP/left.png" "$TMP/right.png"
 run_one selftest-image "$TMP/big.png" "$TMP/small.png"
 run_one selftest-merge3 "$TMP/w3a.txt" "$TMP/w3b.txt" "$TMP/w3c.txt"
+run_one selftest-auto-merge
+run_one selftest-ghost-hatch
 
 echo "== $fails failure(s)"
 exit "$((fails > 0 ? 1 : 0))"

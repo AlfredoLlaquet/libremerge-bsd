@@ -40,6 +40,7 @@
 #include <QJsonObject>
 #include <QJsonDocument>
 #include <QJsonArray>
+#include <QGridLayout>
 #include <QGroupBox>
 #include <QPlainTextEdit>
 #include <QPointer>
@@ -53,6 +54,7 @@
 #include <QComboBox>
 #include <QCompleter>
 #include <QFileSystemModel>
+#include <QIcon>
 #include <QImage>
 #include <QToolBar>
 #include <QPushButton>
@@ -75,6 +77,7 @@
 #include "LocationPane.h"
 #include "ImagePane.h"
 #include "MessageBoxes.h"
+#include "AutoMerge.h"
 #include <QTextBrowser>
 #include <QThread>
 #include <QTextBlock>
@@ -566,8 +569,23 @@ int main(int argc, char *argv[])
 	QApplication app(argc, argv);
 	QGuiApplication::setDesktopFileName(QStringLiteral("libremerge"));
 	QApplication::setApplicationName(QStringLiteral("LibreMerge"));
-	QApplication::setApplicationVersion(QStringLiteral("1.9.0"));
+	QApplication::setApplicationVersion(QStringLiteral("1.10.0"));
 	QApplication::setOrganizationName(QStringLiteral("LibreMerge"));
+#ifndef Q_OS_MACOS
+	// the windows' icon, at the sizes a title bar or a task switcher draws:
+	// X11 window managers read it from the window (_NET_WM_ICON), and
+	// without one xfwm4 takes the icon theme's by the program's name at its
+	// own size, cut to fit the title bar, or its generic one when the name
+	// is AppRun (the AppImage). On macOS it would replace the Dock's icon,
+	// the bundle's
+	{
+		QIcon icon;
+		for (const int size : { 16, 32, 64, 128, 256 })
+			icon.addFile(QStringLiteral(":/desktop/icons/libremerge-%1.png").arg(size),
+				QSize(size, size));
+		QApplication::setWindowIcon(icon);
+	}
+#endif
 	// selftests run on settings of their own, emptied first: they neither
 	// depend on the user's options nor change them
 	for (int i = 1; i < argc; ++i)
@@ -754,6 +772,12 @@ int main(int argc, char *argv[])
 	QCommandLineOption selftestMerge3Opt(QStringLiteral("selftest-merge3"),
 		QStringLiteral("3-way: merge left into middle, then middle into right, and verify (for testing)"));
 	parser.addOption(selftestMerge3Opt);
+	QCommandLineOption selftestGhostHatchOpt(QStringLiteral("selftest-ghost-hatch"),
+		QStringLiteral("The hatch over the ghost lines of the text and table panes (for testing)"));
+	parser.addOption(selftestGhostHatchOpt);
+	QCommandLineOption selftestAutoMergeOpt(QStringLiteral("selftest-auto-merge"),
+		QStringLiteral("Merge > Auto Merge and -al/-am/-ar in text, table and image windows (for testing)"));
+	parser.addOption(selftestAutoMergeOpt);
 	QCommandLineOption selftestLocationPaneOpt(QStringLiteral("selftest-location-pane"),
 		QStringLiteral("Click, drag and right-click the location pane, and use its Go To dialog (for testing)"));
 	parser.addOption(selftestLocationPaneOpt);
@@ -913,6 +937,9 @@ int main(int argc, char *argv[])
 	QCommandLineOption selftestFolderSyncOpt(QStringLiteral("selftest-folder-sync"),
 		QStringLiteral("Save a file opened from a folder compare and verify its row updates (for testing)"));
 	parser.addOption(selftestFolderSyncOpt);
+	QCommandLineOption selftestFolderCopyToOpt(QStringLiteral("selftest-folder-copy-to"),
+		QStringLiteral("Check a folder compare's Copy submenu and its copies into a picked folder (for testing)"));
+	parser.addOption(selftestFolderCopyToOpt);
 	QCommandLineOption selftestFolder3OpsOpt(QStringLiteral("selftest-folder3-ops"),
 		QStringLiteral("Copy and delete rows in a 3-way folder compare and verify (for testing)"));
 	parser.addOption(selftestFolder3OpsOpt);
@@ -942,6 +969,9 @@ int main(int argc, char *argv[])
 	QCommandLineOption selftestAboutOpt(QStringLiteral("selftest-about"),
 		QStringLiteral("Verify the About box contents (for testing)"));
 	parser.addOption(selftestAboutOpt);
+	QCommandLineOption selftestWindowIconOpt(QStringLiteral("selftest-window-icon"),
+		QStringLiteral("Verify the icon the windows carry (for testing)"));
+	parser.addOption(selftestWindowIconOpt);
 	QCommandLineOption screenshotOptionsOpt(QStringLiteral("screenshot-options"),
 		QStringLiteral("Render every Options page to <file>-<n>.png and exit (for testing)"),
 		QStringLiteral("file"));
@@ -7794,8 +7824,12 @@ int main(int argc, char *argv[])
 			if (const QAction *ignore = menu.actions().value(3); ignore != nullptr && ignore->menu())
 				for (const QAction *action : ignore->menu()->actions())
 					ignores.append(action->isSeparator() ? QStringLiteral("-") : action->text());
+			QStringList excludes;
+			if (const QAction *exclude = menu.actions().value(4); exclude != nullptr && exclude->menu())
+				for (const QAction *action : exclude->menu()->actions())
+					excludes.append(action->isSeparator() ? QStringLiteral("-") : action->text());
 			QStringList kinds;
-			if (const QAction *last = menu.actions().value(4); last != nullptr && last->menu())
+			if (const QAction *last = menu.actions().value(5); last != nullptr && last->menu())
 				for (const QAction *action : last->menu()->actions())
 					kinds.append(action->text());
 			const auto t = [](const char *text) {
@@ -7812,10 +7846,12 @@ int main(int argc, char *argv[])
 			const char *const hint = "(Ctrl+Click to add another column)";
 #endif
 			check(items == QStringList{ t("Use First Line as Headers"), t("Auto-Fit All Columns"),
-					QStringLiteral("-"), t("&Ignore This Column"), t("&Filter by This Column") }
+					QStringLiteral("-"), t("&Ignore This Column"), t("E&xclude This Column from Alignment"),
+					t("&Filter by This Column") }
 				&& ignores == QStringList{ t("In &All Panes"),
 					t("In &This Pane Only (Column Not in Other Files)"), t(hint),
 					QStringLiteral("-"), t("&Reset All") }
+				&& excludes == ignores
 				&& kinds == QStringList{ t("&Text..."), t("&Number..."), t("&Date/Time...") }
 				&& headers->isChecked(),
 				"table, header menu: upstream's items");
@@ -9109,6 +9145,44 @@ int main(int argc, char *argv[])
 			check(shown.size() == 1 && shown.at(0) == TableCompareView::tr("No differences found to select"),
 				"F4 with no difference at all: tells so");
 		}
+		{
+			// the cell in the status bar, F4 into another difference making
+			// that one current, and Add to Substitution Filters taking the
+			// cell F4 selected (WinMerge #3835)
+			TableCompareView view;
+			open(view, both);
+			const QString word = TableCompareView::tr(", Word Diff. %1 of %2");
+			const auto numbered = [](int index, int count) {
+				return TableCompareView::tr("Difference %1 of %2").arg(index).arg(count);
+			};
+			view.selectCellsForTest(0, 0, 0, 0, 0);
+			view.selectLineDiff(false);
+			printf("  F4: %s\n", qPrintable(view.statusTextForTest()));
+			const bool first = view.currentDiffForTest() == 0
+				&& view.statusTextForTest().startsWith(numbered(1, 2) + word.arg(1).arg(4));
+			for (int i = 0; i < 3; ++i)
+				view.selectLineDiff(false);
+			const bool second = view.statusTextForTest().startsWith(numbered(1, 2) + word.arg(4).arg(4));
+			view.selectLineDiff(false);
+			printf("  F4 past it: %s\n", qPrintable(view.statusTextForTest()));
+			const bool next = view.currentDiffForTest() == 1 && at(view, 0) == QStringLiteral("4:1")
+				&& view.statusTextForTest().startsWith(numbered(2, 2) + word.arg(1).arg(1));
+			view.gotoPrevDiff();
+			const bool dropped = view.currentDiffForTest() == 0
+				&& view.statusTextForTest().startsWith(numbered(1, 2))
+				&& !view.statusTextForTest().contains(word.arg(1).arg(4));
+			check(first && second, "F4: the cell's number in the status bar");
+			check(next, "F4 past a difference's last cell: the next one current");
+			check(dropped, "Alt+Up: another difference, no cell in the status");
+			view.selectCellsForTest(0, 0, 0, 0, 0);
+			view.selectLineDiff(false);
+			view.selectLineDiff(false);
+			answer = false;
+			asked.clear();
+			trigger(view, 0, "addToSubstitutionFilters");
+			check(asked.contains(QStringLiteral("\"pear\" <-> \"PEAR\"")) && at(view, 0) == QStringLiteral("1:1"),
+				"Add to Substitution Filters after F4: the cell it selected");
+		}
 
 		// the filters
 		{
@@ -9411,6 +9485,12 @@ int main(int argc, char *argv[])
 			useDiffText->click();
 			check(diffText->isVisible() && diffText->colorRef() == 0, "ticked again: black");
 			useDiffText->click();
+			// "Hatch deleted lines" (#3810), on as upstream starts
+			QCheckBox *hatch = box(page, QStringLiteral("hatchDeletedLines"));
+			check(hatch->isChecked() && mgr->GetInt(OPT_DELETED_LINE_STYLE) == 1
+					&& hatch->text() == OptionsDialog::tr("&Hatch deleted lines"),
+				"Hatch deleted lines: on, as the option starts");
+			hatch->click();
 
 			// Syntax
 			dialog.selectCategoryForTest(15);
@@ -9445,8 +9525,33 @@ int main(int argc, char *argv[])
 			page = dialog.pageForTest(OptionsDialog::MarkerColorsPage);
 			check(button(page, QStringLiteral("markerColor0"))->colorRef() == ref(255, 255, 127),
 				"Markers: the search's yellow");
+			{
+				// five rows (#3706): the search's, the double click's, the
+				// Marker dialog's three
+				auto *grid = qobject_cast<QGridLayout *>(page->layout());
+				QStringList rows;
+				for (int row = 1; grid != nullptr && row <= 5; ++row)
+				{
+					const auto *label = qobject_cast<QLabel *>(
+						grid->itemAtPosition(row, 0) ? grid->itemAtPosition(row, 0)->widget() : nullptr);
+					const QWidget *color = grid->itemAtPosition(row, 1) ? grid->itemAtPosition(row, 1)->widget() : nullptr;
+					rows.append((label ? label->text() : QString()) + QLatin1Char('=')
+						+ (color ? color->objectName() : QString()));
+				}
+				const auto t = [](const char *text) { return OptionsDialog::tr(text) + QLatin1Char('='); };
+				printf("  markers: %s\n", qPrintable(rows.join(QStringLiteral(" | "))));
+				check(rows == QStringList{ t("Find Highlight:") + QStringLiteral("markerColor0"),
+							t("Double Click Highlight:") + QStringLiteral("markerColor4"),
+							t("User Defined Marker 1:") + QStringLiteral("markerColor1"),
+							t("User Defined Marker 2:") + QStringLiteral("markerColor2"),
+							t("User Defined Marker 3:") + QStringLiteral("markerColor3") }
+						&& button(page, QStringLiteral("markerColor4"))->colorRef() == ref(155, 255, 155),
+					"Markers: five rows, the double click's light green second");
+			}
 			next = QColor(70, 80, 90);
 			button(page, QStringLiteral("markerColor0"))->click();
+			next = QColor(11, 22, 33);
+			button(page, QStringLiteral("markerColor4"))->click();
 
 			// Folder Compare
 			dialog.selectCategoryForTest(18);
@@ -9481,11 +9586,18 @@ int main(int argc, char *argv[])
 		}
 		check(lm::diffColors().diff == QColor(10, 20, 30) && !lm::diffColors().diffText.isValid(),
 			"OK: the difference's colors, its text the line's own");
+		check(mgr->GetInt(OPT_DELETED_LINE_STYLE) == 0 && lm::diffColors().deletedLineStyle == 0,
+			"the hatch off: Settings/DeletedLineStyle 0");
+		mgr->SaveOption(OPT_DELETED_LINE_STYLE, 1);
+		lm::reloadColors();
 		check(lm::syntaxColor(COLORINDEX_KEYWORD) == QColor(1, 2, 3) && !lm::syntaxBold(COLORINDEX_KEYWORD),
 			"the keywords' color, not bold");
 		check(!mgr->GetBool(OPT_CLR_DEFAULT_TEXT_COLORING) && lm::syntaxColor(COLORINDEX_BKGND) == QColor(40, 50, 60),
 			"customized text colors");
 		check(lm::markerColor(0) == QColor(70, 80, 90), "the search marker's color");
+		check(lm::markerColor(lm::TextMarkers::DoubleClickColor) == QColor(11, 22, 33)
+				&& mgr->GetInt(_T("DefaultSyntaxColors/Color26")) == static_cast<int>(ref(11, 22, 33)),
+			"the double click's, saved as DefaultSyntaxColors/Color26");
 		check(!lm::dirColors().use && lm::dirColors().diff == QColor(100, 110, 120), "the folder colors, off");
 		check(mgr->GetBool(OPT_SYSCOLOR_HOOK_ENABLED)
 				&& QString::fromStdString(mgr->GetString(OPT_SYSCOLOR_HOOK_COLORS)) == QStringLiteral("5:0x00968c82")
@@ -9865,8 +9977,9 @@ int main(int argc, char *argv[])
 			QFile saved(mine);
 			const QByteArray text = saved.open(QIODevice::ReadOnly) ? saved.readAll() : QByteArray();
 			check(text.startsWith("[WinMerge]\n") && text.contains("\nSettings/DifferenceColor=")
-					&& text.contains("\nDefaultSyntaxColors/Values=26\n")
+					&& text.contains("\nDefaultSyntaxColors/Values=27\n")
 					&& text.contains("\nCustom Colors/15=") && text.contains("\nSettings/SysColorHookEnabled=0\n")
+					&& text.contains("\nSettings/DeletedLineStyle=1\n")
 					&& !text.contains("DefaultTextColoring"),
 				"Save current scheme: the colors in the user's folder, .ini added");
 			check(light->findText(QStringLiteral("Mine")) >= 0
@@ -10190,14 +10303,89 @@ int main(int argc, char *argv[])
 				mgr->Set(OPT_CMP_FILTER_COMMENTLINES, comments);
 			}
 
+			// the SQL dialect (#3770): which of the three SQL types holds
+			// sql, moved at once, nothing else saved
+			auto *dialect = dialog.findChild<QComboBox *>(QStringLiteral("sqlDialect"));
+			if (dialect == nullptr)
+				return 2;
+			const int sqlRow = LangServices::SRC_SQL - 1;
+			const int mySqlRow = LangServices::SRC_SQL_MYSQL - 1;
+			const QString sqlDefault = QString::fromUtf8(LangServices::GetTextType(LangServices::SRC_SQL)->exts);
+			QStringList dialects;
+			for (int i = 0; i < dialect->count(); ++i)
+				dialects.append(dialect->itemText(i));
+			printf("  SQL dialects: %s; SQL: %s\n", qPrintable(dialects.join(QStringLiteral(", "))),
+				qPrintable(list->topLevelItem(sqlRow)->text(1)));
+			check(dialects == QStringList({ QStringLiteral("SQL"), QStringLiteral("PostgreSQL"),
+						QStringLiteral("MySQL") })
+					&& dialect->currentIndex() == 0 && sqlDefault.split(QLatin1Char(';')).contains(QStringLiteral("sql")),
+				"the SQL dialect: SQL, PostgreSQL, MySQL, SQL holding sql");
+			dialect->setCurrentIndex(2);
+			emit dialect->activated(2);
+			QStringList sqlKept = sqlDefault.split(QLatin1Char(';'));
+			sqlKept.removeAll(QStringLiteral("sql"));
+			check(list->topLevelItem(sqlRow)->text(1) == sqlKept.join(QLatin1Char(';'))
+					&& list->topLevelItem(mySqlRow)->text(1) == QStringLiteral("sql"),
+				"MySQL picked: sql off the SQL row, on the MySQL one");
+			list->topLevelItem(mySqlRow)->setText(1, QStringLiteral("SQL ; mysql"));
+			emit dialect->activated(1);
+			const QString pgRowText = list->topLevelItem(LangServices::SRC_SQL_POSTGRESQL - 1)->text(1);
+			check(list->topLevelItem(mySqlRow)->text(1) == QStringLiteral("mysql")
+					&& pgRowText.split(QLatin1Char(';')).last() == QStringLiteral("sql"),
+				"any case, between spaces: taken off; the other dialect's appended");
+			emit dialect->activated(2);
+			dialog.saveForTest();
+			check(QSettings().value(QStringLiteral("FileTypes/SQL.exts")).toString() == sqlKept.join(QLatin1Char(';'))
+					&& QSettings().value(QStringLiteral("FileTypes/MySQL.exts")).toString() == QStringLiteral("mysql;sql")
+					&& LangServices::GetTextType("sql") != nullptr
+					&& LangServices::GetTextType("sql")->type == LangServices::SRC_SQL_MYSQL,
+				"saved: FileTypes/MySQL.exts holds sql, and .sql opens as MySQL");
+			{
+				OptionsDialog again;
+				auto *shown = again.findChild<QComboBox *>(QStringLiteral("sqlDialect"));
+				check(shown != nullptr && shown->currentIndex() == 2, "reopened: MySQL chosen");
+			}
+			{
+				// MySQL's "#" comments, all of them: told apart once ignored
+				const bool comments = mgr->GetBool(OPT_CMP_FILTER_COMMENTLINES);
+				mgr->Set(OPT_CMP_FILTER_COMMENTLINES, true);
+				FileCompareView view;
+				QString error;
+				if (!view.compare({ write("left.sql", "SELECT 1; # one\n"),
+						write("right.sql", "SELECT 1; # two\n") }, &error))
+					return 2;
+				check(view.syntaxType(0) == LangServices::SRC_SQL_MYSQL
+						&& view.syntaxLabelForTest(0) == QStringLiteral("SQL (MySQL/MariaDB)")
+						&& view.diffCount() == 0,
+					"a .sql file opens as SQL (MySQL/MariaDB), # a comment");
+				mgr->Set(OPT_CMP_FILTER_COMMENTLINES, comments);
+			}
+
 			// Defaults: the built-in extensions back
 			dialog.restoreDefaultsForTest();
-			check(list->topLevelItem(cRow)->text(1) == cDefault, "Defaults: the built-in extensions");
+			check(list->topLevelItem(cRow)->text(1) == cDefault && dialect->currentIndex() == 0
+					&& list->topLevelItem(sqlRow)->text(1) == sqlDefault
+					&& list->topLevelItem(mySqlRow)->text(1).isEmpty(),
+				"Defaults: the built-in extensions, SQL the dialect");
 			dialog.saveForTest();
 			check(LangServices::GetTextType("xyz") == nullptr
 					&& LangServices::GetTextType("cc") != nullptr
-					&& QString::fromStdString(mgr->GetString(_T("FileTypes/C.exts"))) == cDefault,
+					&& QString::fromStdString(mgr->GetString(_T("FileTypes/C.exts"))) == cDefault
+					&& LangServices::GetTextType("sql") != nullptr
+					&& LangServices::GetTextType("sql")->type == LangServices::SRC_SQL,
 				"saved, the lookup has them back");
+			{
+				const bool comments = mgr->GetBool(OPT_CMP_FILTER_COMMENTLINES);
+				mgr->Set(OPT_CMP_FILTER_COMMENTLINES, true);
+				FileCompareView view;
+				QString error;
+				if (!view.compare({ write("left2.sql", "SELECT 1; # one\n"),
+						write("right2.sql", "SELECT 1; # two\n") }, &error))
+					return 2;
+				check(view.syntaxLabelForTest(0) == QStringLiteral("SQL (T-SQL)") && view.diffCount() == 1,
+					"back on T-SQL: a # after code is no comment");
+				mgr->Set(OPT_CMP_FILTER_COMMENTLINES, comments);
+			}
 		}
 
 		// the Compare pages' fields are such fields, six buttons to a row
@@ -10479,6 +10667,18 @@ int main(int argc, char *argv[])
 			printf("  Go To: %s, current %d\n", qPrintable(range), view.currentDiffForTest());
 			check(range == QStringLiteral("(1-2)") && view.currentDiffForTest() == 2,
 				"Go To: as many as the status bar counts, the second past the ignored one");
+			// F4 goes by the differences that count (WinMerge #3835)
+			view.setCursorViewLineForTest(0, 3);
+			view.selectLineDiff(false);
+			const int fromIgnored = view.currentDiffForTest();
+			QList<int> visited;
+			for (int i = 0; i < 4; ++i)
+			{
+				view.selectLineDiff(true);
+				visited.append(view.currentDiffForTest());
+			}
+			check(fromIgnored == 2 && visited == QList<int>({ 0, 2, 0, 2 }),
+				"F4: from the ignored one to the next; Shift+F4 never stops in it");
 		}
 		{
 			FileCompareView view;
@@ -10489,6 +10689,19 @@ int main(int argc, char *argv[])
 			printf("  %s\n", qPrintable(view.statusTextForTest()));
 			check(view.statusTextForTest().startsWith(FileCompareView::tr("1 Difference (%1 ign.)").arg(1)),
 				"one difference and one ignored");
+		}
+		{
+			FileCompareView view;
+			QString error;
+			if (!view.compare({ write("only_l.txt", "a\nIGNORED one\nb\n"),
+					write("only_r.txt", "a\nIGNORED two\nb\n") }, &error))
+				return 2;
+			QStringList shown;
+			lm::setMessageSinkForTest([&shown](const QString &text) { shown.append(text); });
+			view.selectLineDiff(false);
+			lm::setMessageSinkForTest({});
+			check(shown == QStringList{ FileCompareView::tr("No differences found to select") },
+				"F4 with only an ignored difference: says there is none");
 		}
 		{
 			TableCompareView table;
@@ -11275,6 +11488,8 @@ int main(int argc, char *argv[])
 		const QString same = write("same.txt", "top\nb1\nbottom\n");
 		const QString inlineLeft = write("inline_l.txt", "head\nx aaa y bbb z\ntail\n");
 		const QString inlineRight = write("inline_r.txt", "head\nx AAA y BBB z\ntail\n");
+		const QString twoLeft = write("two_l.txt", "head\nx aaa y bbb z\nmid\nc ccc d\ntail\n");
+		const QString twoRight = write("two_r.txt", "head\nx AAA y BBB z\nmid\nc CCC d\ntail\n");
 		const QString stampLeft = write("stamp_l.txt", "keep\nstamp 1\nkeep2\n");
 		const QString stampRight = write("stamp_r.txt", "keep\nstamp 2\nkeep2\n");
 		const QString threeLeft = write("three_l.txt", "head\nabc one\ntail\n");
@@ -11567,6 +11782,32 @@ int main(int argc, char *argv[])
 			check(shown == QStringList{ FileCompareView::tr("No differences found to select") },
 				"identical files: says there is none");
 		}
+		// the inline difference in the status bar, and F4 into another
+		// difference making that one current (WinMerge #3835)
+		{
+			FileCompareView view;
+			open(view, { twoLeft, twoRight });
+			const QString word = FileCompareView::tr(", Word Diff. %1 of %2");
+			const auto numbered = [](int index, int count) {
+				return FileCompareView::tr("Difference %1 of %2").arg(index).arg(count);
+			};
+			view.setCursorViewLineForTest(0, 1);
+			view.selectLineDiff(false);
+			printf("  F4: %s\n", qPrintable(view.statusTextForTest()));
+			const bool first = view.currentDiffForTest() == 0
+				&& view.statusTextForTest() == numbered(1, 2) + word.arg(1).arg(2);
+			view.selectLineDiff(false);
+			const bool second = view.statusTextForTest() == numbered(1, 2) + word.arg(2).arg(2);
+			view.selectLineDiff(false);
+			printf("  F4 past it: %s\n", qPrintable(view.statusTextForTest()));
+			const bool next = view.currentDiffForTest() == 1 && selected(view, 0) == QStringLiteral("ccc")
+				&& view.statusTextForTest() == numbered(2, 2) + word.arg(1).arg(1);
+			view.gotoPrevDiff();
+			const bool dropped = view.currentDiffForTest() == 0 && view.statusTextForTest() == numbered(1, 2);
+			check(first && second, "F4: the inline difference's number in the status bar");
+			check(next, "F4 past a difference's last: the next one current, its first selected");
+			check(dropped, "Alt+Up: another difference, no inline one in the status");
+		}
 
 		// Add to Line Filters: the selection's text, filters switched on
 		{
@@ -11599,7 +11840,15 @@ int main(int argc, char *argv[])
 				view.buildPaneMenu(0, &menu);
 				item(menu, "addToSubstitutionFilters")->trigger();
 			};
+			// after F4, F4: the inline difference selected, not the next one
+			// (WinMerge #3835)
+			view.selectLineDiff(false);
+			view.selectLineDiff(false);
 			answer = false;
+			add();
+			check(asked.contains(QStringLiteral("\"bbb\" <-> \"BBB\"")) && selected(view, 0) == QStringLiteral("bbb"),
+				"after F4: the inline difference it selected");
+			view.setCursorViewLineForTest(0, 1);
 			add();
 			SubstitutionFiltersList pairs;
 			lm::copySubstitutionFilters(&pairs);
@@ -11912,6 +12161,39 @@ int main(int argc, char *argv[])
 		return ok ? 0 : 1;
 	}
 
+	if (parser.isSet(selftestWindowIconOpt))
+	{
+		MainWindow window;
+		const QIcon icon = window.windowIcon();
+#ifdef Q_OS_MACOS
+		// the Dock keeps the bundle's icon
+		const bool ok = icon.isNull();
+		printf("window icon: %s\n", ok ? "none, the bundle's" : "SET, over the bundle's");
+#else
+		// every size is there and has a picture: a wrong resource path
+		// still lists the size, its pixmap empty
+		QList<int> sizes;
+		for (const QSize &size : icon.availableSizes())
+			sizes.append(size.width());
+		bool ok = sizes == QList<int>{ 16, 32, 64, 128, 256 };
+		for (const int size : sizes)
+		{
+			const QImage image = icon.pixmap(QSize(size, size), 1.0).toImage();
+			if (image.size() != QSize(size, size)
+				|| image.pixelColor(size / 2, size / 2).alpha() == 0)
+			{
+				printf("size %d: no picture\n", size);
+				ok = false;
+			}
+		}
+		QStringList listed;
+		for (const int size : sizes)
+			listed.append(QString::number(size));
+		printf("window icon sizes: %s, ok: %d\n", qPrintable(listed.join(QLatin1Char(' '))), ok);
+#endif
+		return ok ? 0 : 1;
+	}
+
 	if (parser.isSet(selftestAppMenuOpt))
 	{
 		// Qt moves menu actions into the macOS application menu by role;
@@ -11991,6 +12273,186 @@ int main(int argc, char *argv[])
 		printf("skipped: macOS only\n");
 		return 0;
 #endif
+	}
+
+	if (parser.isSet(selftestFolderCopyToOpt))
+	{
+		// WinMerge's Copy submenu of a folder comparison (issue #35): to
+		// another side, and Left to... and the others into a folder picked
+		// for them (CDirView::DoDirActionTo), each with how many of the
+		// selected items it takes
+		QTemporaryDir dir;
+		if (!dir.isValid())
+			return 2;
+		bool ok = true;
+		const auto check = [&ok](bool condition, const char *what)
+		{
+			printf("%s: %s\n", what, condition ? "ok" : "FAILED");
+			ok = ok && condition;
+		};
+		const auto write = [](const QString &path, const QByteArray &bytes)
+		{
+			QDir().mkpath(QFileInfo(path).absolutePath());
+			QFile f(path);
+			if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+				std::exit(2);
+			f.write(bytes);
+		};
+		const auto read = [](const QString &path)
+		{
+			QFile f(path);
+			return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray("<none>");
+		};
+		const auto waitFor = [](FolderCompareView *view) {
+			for (int i = 0; i < 400 && view->isComparingForTest(); ++i)
+			{
+				QThread::msleep(25);
+				QCoreApplication::processEvents();
+			}
+		};
+		// the Copy submenu's items: name, text and whether it is on
+		const auto copyItems = [](FolderCompareView *view) {
+			QMenu menu;
+			view->buildContextMenuForTest(&menu);
+			QStringList items;
+			if (QMenu *copy = menu.findChild<QMenu *>(QStringLiteral("copyMenu")))
+				for (QAction *action : copy->actions())
+					items.append(action->objectName() + QLatin1Char('=') + action->text()
+						+ (action->isEnabled() ? QString() : QStringLiteral(" (off)")));
+			return items;
+		};
+		const auto text = [](const char *source, int count, int total = -1) {
+			const QString format = FolderCompareView::tr(source);
+			return total < 0 ? format.arg(count) : format.arg(count).arg(total);
+		};
+		COptionsMgr *mgr = GetOptionsMgr();
+		const bool recycle = mgr->GetBool(OPT_USE_RECYCLE_BIN);
+		mgr->Set(OPT_USE_RECYCLE_BIN, false);
+
+		const QString left = dir.filePath(QStringLiteral("left"));
+		const QString right = dir.filePath(QStringLiteral("right"));
+		const QString target = dir.filePath(QStringLiteral("target"));
+		write(left + QStringLiteral("/both.txt"), "l\n");
+		write(right + QStringLiteral("/both.txt"), "r\n");
+		write(left + QStringLiteral("/left-only.txt"), "left only\n");
+		write(right + QStringLiteral("/right-only.txt"), "right only\n");
+		write(left + QStringLiteral("/sub/inner.txt"), "inner\n");
+		QDir().mkpath(target);
+
+		FolderCompareView view;
+		view.start(QStringList{ left, right });
+		waitFor(&view);
+
+		view.selectRowsForTest({ QStringLiteral("both.txt"), QStringLiteral("left-only.txt"),
+			QStringLiteral("right-only.txt") });
+		const QStringList three = copyItems(&view);
+		printf("  %s\n", qPrintable(three.join(QStringLiteral("; "))));
+		check(three == QStringList({
+				QStringLiteral("copyLeftToRight=") + text("Left to Right (%1 of %2)", 2, 3),
+				QStringLiteral("copyLeftTo=") + text("Left to... (%1 of %2)", 2, 3),
+				QStringLiteral("copyRightToLeft=") + text("Right to Left (%1 of %2)", 2, 3),
+				QStringLiteral("copyRightTo=") + text("Right to... (%1 of %2)", 2, 3) }),
+			"two folders: Left to Right, Left to..., Right to Left and Right to..., with 2 of the 3 items each");
+		view.selectRowsForTest({ QStringLiteral("left-only.txt") });
+		const QStringList one = copyItems(&view);
+		check(one == QStringList({
+				QStringLiteral("copyLeftToRight=") + text("Left to Right (%1)", 1),
+				QStringLiteral("copyLeftTo=") + text("Left to... (%1)", 1),
+				QStringLiteral("copyRightToLeft=") + text("Right to Left (%1 of %2)", 0, 1)
+					+ QStringLiteral(" (off)"),
+				QStringLiteral("copyRightTo=") + text("Right to... (%1 of %2)", 0, 1)
+					+ QStringLiteral(" (off)") }),
+			"an item only on the left: its count alone, and the right's items off");
+
+		// Left to...: the dialog's title, from the last folder copied into
+		{
+			QStringList asked;
+			QString answer;
+			FolderCompareView::setDestinationChooserForTest(
+				[&asked, &answer](const QString &title, const QString &start) {
+					asked.append(title + QStringLiteral(" | ") + start);
+					return answer;
+				});
+			const auto trigger = [&view](const char *name) {
+				QMenu menu;
+				view.buildContextMenuForTest(&menu);
+				if (QAction *action = menu.findChild<QAction *>(QLatin1String(name)))
+					action->trigger();
+			};
+			lm::setUnattended(true); // the question answers Cancel
+			view.selectRowsForTest({ QStringLiteral("both.txt") });
+			trigger("copyLeftTo"); // Cancel in the dialog
+			answer = target;
+			trigger("copyLeftTo"); // a folder, then Cancel in the question
+			trigger("copyRightTo");
+			lm::setUnattended(false);
+			FolderCompareView::setDestinationChooserForTest({});
+			printf("  %s\n", qPrintable(asked.join(QStringLiteral("; "))));
+			check(asked == QStringList({
+					FolderCompareView::tr("Left Side - Select Destination Folder:") + QStringLiteral(" | "),
+					FolderCompareView::tr("Left Side - Select Destination Folder:") + QStringLiteral(" | "),
+					FolderCompareView::tr("Right Side - Select Destination Folder:") + QStringLiteral(" | ") + target }),
+				"each side's title, the dialog starting in the folder picked last");
+			check(!QFileInfo::exists(target + QStringLiteral("/both.txt")),
+				"Cancel in the dialog or in the question copies nothing");
+		}
+
+		// the copies: each item by its name, a folder with what it holds
+		view.copyRowsToForTest({ QStringLiteral("both.txt"), QStringLiteral("sub"),
+			QStringLiteral("right-only.txt") }, 0, target);
+		check(read(target + QStringLiteral("/both.txt")) == "l\n"
+				&& read(target + QStringLiteral("/sub/inner.txt")) == "inner\n"
+				&& !QFileInfo::exists(target + QStringLiteral("/right-only.txt")),
+			"Left to...: the left's file and folder in the folder, an item not on the left left out");
+		view.copyRowsToForTest({ QStringLiteral("both.txt") }, 1, target);
+		check(read(target + QStringLiteral("/both.txt")) == "r\n",
+			"Right to...: the right's file over the one there");
+		check(read(left + QStringLiteral("/both.txt")) == "l\n"
+				&& read(right + QStringLiteral("/both.txt")) == "r\n"
+				&& view.rowCategoryForTest(QStringLiteral("both.txt")) == lm::FolderCompareItem::Different,
+			"the compared folders and the row as they were");
+		lm::setUnattended(true); // the warning goes to the terminal
+		view.copyRowsToForTest({ QStringLiteral("both.txt") }, 0, left);
+		view.copyRowsToForTest({ QStringLiteral("sub") }, 0, left + QStringLiteral("/sub"));
+		lm::setUnattended(false);
+		check(read(left + QStringLiteral("/both.txt")) == "l\n"
+				&& QDir(left + QStringLiteral("/sub")).entryList(QDir::NoDotAndDotDot | QDir::AllEntries)
+					== QStringList{ QStringLiteral("inner.txt") },
+			"an item onto itself and a folder into itself are refused, nothing touched");
+
+		// three folders: upstream's nine items, in its order
+		const QString a = dir.filePath(QStringLiteral("A"));
+		const QString b = dir.filePath(QStringLiteral("B"));
+		const QString c = dir.filePath(QStringLiteral("C"));
+		write(a + QStringLiteral("/x.txt"), "a\n");
+		write(b + QStringLiteral("/x.txt"), "b\n");
+		write(a + QStringLiteral("/y.txt"), "a\n");
+		FolderCompareView threeWay;
+		threeWay.start(QStringList{ a, b, c });
+		waitFor(&threeWay);
+		threeWay.selectRowsForTest({ QStringLiteral("x.txt"), QStringLiteral("y.txt") });
+		const QStringList nine = copyItems(&threeWay);
+		printf("  %s\n", qPrintable(nine.join(QStringLiteral("; "))));
+		check(nine == QStringList({
+				QStringLiteral("copyLeftToMiddle=") + text("Left to Middle (%1)", 2),
+				QStringLiteral("copyLeftToRight=") + text("Left to Right (%1)", 2),
+				QStringLiteral("copyLeftTo=") + text("Left to... (%1)", 2),
+				QStringLiteral("copyMiddleToLeft=") + text("Middle to Left (%1 of %2)", 1, 2),
+				QStringLiteral("copyMiddleToRight=") + text("Middle to Right (%1 of %2)", 1, 2),
+				QStringLiteral("copyMiddleTo=") + text("Middle to... (%1 of %2)", 1, 2),
+				QStringLiteral("copyRightToMiddle=") + text("Right to Middle (%1 of %2)", 0, 2)
+					+ QStringLiteral(" (off)"),
+				QStringLiteral("copyRightToLeft=") + text("Right to Left (%1 of %2)", 0, 2)
+					+ QStringLiteral(" (off)"),
+				QStringLiteral("copyRightTo=") + text("Right to... (%1 of %2)", 0, 2)
+					+ QStringLiteral(" (off)") }),
+			"three folders: the nine items, Middle to... among them");
+		threeWay.copyRowsToForTest({ QStringLiteral("x.txt") }, 1, target);
+		check(read(target + QStringLiteral("/x.txt")) == "b\n", "Middle to...: the middle's file");
+
+		mgr->Set(OPT_USE_RECYCLE_BIN, recycle);
+		printf("ok: %d\n", ok);
+		return ok ? 0 : 1;
 	}
 
 	if (parser.isSet(selftestFolder3OpsOpt))
@@ -13546,6 +14008,108 @@ int main(int argc, char *argv[])
 				&& find->findTextForTest()->count() == again.size(),
 			"the history: one text the same but for case, the newest");
 
+		// --- Mark All (#3826): a split button, the dialog left open ---
+		{
+			lm::TextMarkers *markers = lm::TextMarkers::instance();
+			markers->setMarkers(markers->markers(), true);
+			search->editFind();
+			settle();
+			QToolButton *markAll = find->markAllForTest();
+			QPushButton *cancel = nullptr;
+			for (QPushButton *button : find->findChildren<QPushButton *>())
+				if (button->text() == FindTextDialog::tr("Cancel"))
+					cancel = button;
+			if (markAll == nullptr || cancel == nullptr || markAll->menu() == nullptr)
+				return 1;
+			QStringList menuTexts;
+			for (const QAction *action : markAll->menu()->actions())
+				menuTexts.append(action->text());
+			const auto action = [markAll](const char *name) {
+				return markAll->menu()->findChild<QAction *>(QLatin1String(name));
+			};
+			check(markAll->isEnabled() && markAll->text() == FindTextDialog::tr("&Mark All")
+					&& markAll->popupMode() == QToolButton::MenuButtonPopup
+					&& menuTexts == QStringList{ FindTextDialog::tr("Mark All with Marker &2"),
+						FindTextDialog::tr("Mark All with Marker &3"), FindTextDialog::tr("Clear &Highlights") }
+					&& find->findPrevForTest()->geometry().bottom() < markAll->geometry().top()
+					&& markAll->geometry().bottom() < cancel->geometry().top(),
+				"Mark All: a split button between Find Prev and Cancel, its menu upstream's");
+			const auto marker = [markers](int color) {
+				const auto it = markers->markers().find(lm::TextMarkers::markAllKey(color));
+				return it == markers->markers().end() ? lm::TextMarkers::Marker() : it->second;
+			};
+			// what the pane shows in a marker color
+			const auto marked = [pane](int color) {
+				QStringList texts;
+				const QStringList all = pane->markedTextsForTest();
+				const QList<QColor> colors = pane->markedColorsForTest();
+				for (int i = 0; i < all.size(); ++i)
+					if (colors.value(i) == lm::markerColor(color))
+						texts.append(all.at(i));
+				return texts;
+			};
+			typeInto(find->findTextForTest(), QStringLiteral("foo"));
+			markAll->click();
+			settle();
+			printf("  Mark All: %s; %s\n", qPrintable(lm::TextMarkers::markAllKey(1)),
+				qPrintable(marked(lm::TextMarkers::MarkerColor1).join(QLatin1Char(' '))));
+			check(lm::TextMarkers::markAllKey(1) == QStringLiteral("FIND_MARK23")
+					&& marker(1).findWhat == QStringLiteral("foo") && marker(1).flags == 0
+					&& marker(1).color == lm::TextMarkers::MarkerColor1 && !marker(1).userDefined
+					&& marked(lm::TextMarkers::MarkerColor1).count(QStringLiteral("foo")) == 3
+					&& find->isVisible()
+					&& QSettings().value(QStringLiteral("Editor/FindText")).toStringList().value(0)
+						== QStringLiteral("foo"),
+				"a click: FIND_MARK23 in Marker 1's color, the dialog open, the text in the history");
+			find->wholeWordForTest()->click();
+			action("markAll2")->trigger();
+			settle();
+			check(marker(2).findWhat == QStringLiteral("foo") && marker(2).flags == lm::FindWholeWord
+					&& marked(lm::TextMarkers::MarkerColor2) == QStringList{ QStringLiteral("foo") }
+					&& markers->markers().count(QStringLiteral("FIND_MARK24")) == 1,
+				"Marker 2 from the menu: FIND_MARK24, the boxes' whole word");
+			find->wholeWordForTest()->click();
+			typeInto(find->findTextForTest(), QStringLiteral("alpha"));
+			markAll->click();
+			typeInto(find->findTextForTest(), QString());
+			markAll->click();
+			typeInto(find->findTextForTest(), QStringLiteral("beta"));
+			action("markAll3")->trigger();
+			settle();
+			check(marker(1).findWhat == QStringLiteral("alpha") && marker(3).findWhat == QStringLiteral("beta")
+					&& markers->markers().count(QStringLiteral("FIND_MARK25")) == 1,
+				"the same color again takes the place of its marker; no text, nothing");
+			// Clear Highlights: the search's, the double click's and the
+			// Mark All ones go, the user's stays
+			markers->setMarker(QStringLiteral("MARKER9999"), QStringLiteral("gamma"), 0,
+				lm::TextMarkers::MarkerColor1);
+			markers->setMarker(lm::TextMarkers::autoSelectionKey(), QStringLiteral("two"),
+				lm::FindWholeWord, lm::TextMarkers::DoubleClickColor, false);
+			const bool hadSearch = markers->markers().count(lm::TextMarkers::searchKey()) == 1;
+			action("clearHighlights")->trigger();
+			settle();
+			QStringList left;
+			for (const auto &entry : markers->markers())
+				left.append(entry.first);
+			printf("  after Clear Highlights: %s\n", qPrintable(left.join(QLatin1Char(' '))));
+			check(hadSearch && left.contains(QStringLiteral("MARKER9999"))
+					&& !left.contains(lm::TextMarkers::searchKey())
+					&& !left.contains(lm::TextMarkers::autoSelectionKey())
+					&& !left.join(QLatin1Char(' ')).contains(QStringLiteral("FIND_MARK"))
+					&& find->isVisible(),
+				"Clear Highlights: the search's, the double click's and Mark All's go, the user's stays");
+			markers->deleteMarker(QStringLiteral("MARKER9999"));
+			find->reject();
+			markers->setMarkers(markers->markers(), false);
+			search->editFind();
+			const bool offDisabled = !markAll->isEnabled();
+			find->reject();
+			markers->setMarkers(markers->markers(), true);
+			search->editFind();
+			check(offDisabled && markAll->isEnabled(), "markers off when it shows: Mark All disabled");
+			find->reject();
+		}
+
 		// --- F3 (OnEditRepeat) ---
 		put(view, 0, 1, 0);
 		search->editFind();
@@ -13700,6 +14264,33 @@ int main(int argc, char *argv[])
 		check(scoped && inside && replaceBack && after.hasSelection() && editAt() == QPoint(0, 1)
 				&& after.selectionEnd() == editPane->document()->findBlockByNumber(2).position() + 5,
 			"Selection: Replace All in it only, Replace off there; Cancel brings the selection back");
+
+		// found in the whole file, then the scope clicked to the selection:
+		// the occurrence found outside it is not replaced (WinMerge #3815)
+		edit.undoActive();
+		{
+			QTextCursor lines(editPane->document());
+			lines.setPosition(editPane->document()->findBlockByNumber(1).position());
+			const QTextBlock second = editPane->document()->findBlockByNumber(2);
+			lines.setPosition(second.position() + second.length() - 1, QTextCursor::KeepAnchor);
+			editPane->setTextCursor(lines);
+		}
+		editSearch->editReplace();
+		replace = editSearch->replaceDialog();
+		if (replace->regExpForTest()->isChecked())
+			replace->regExpForTest()->click();
+		typeInto(replace->findTextForTest(), QStringLiteral("x"));
+		typeInto(replace->replaceTextForTest(), QStringLiteral("y"));
+		replace->wholeFileScopeForTest()->click();
+		replace->findNextForTest()->click();
+		const bool foundOutside = editAt().y() == 4;
+		replace->selectionScopeForTest()->click();
+		told.clear();
+		replace->replaceAllForTest()->click();
+		check(foundOutside && line(1) == QStringLiteral("y1 y2 y3") && line(2) == QStringLiteral("y4 y5")
+				&& line(4) == QStringLiteral("end x") && told == QStringList{ numReplaced(5) },
+			"Selection clicked after a Find Next: what was found outside is searched again, not replaced");
+		replace->reject();
 
 		QStringList keys;
 		for (const lm::HideableMessage &message : lm::hideableMessages())
@@ -13990,6 +14581,168 @@ int main(int argc, char *argv[])
 				&& panes[0]->textCursor().selectedText() == QStringLiteral("cherry"),
 			"the dark theme: VS Dark's marker colors, the match found selected");
 		lm::Theme::instance()->setMode(lm::ThemeMode::System);
+
+		// --- the double click's highlight (#3706, OnLButtonDblClk) ---
+		{
+			markers->setMarkers(markers->markers(), true);
+			settle();
+			const auto doubleClick = [&settle](DiffTextEdit *pane, int line, int column) {
+				QTextCursor cursor(pane->document()->findBlockByNumber(line));
+				cursor.setPosition(cursor.position() + column);
+				const QPointF at = QPointF(pane->cursorRect(cursor).center()) + QPointF(1, 0);
+				const QPointF global = pane->viewport()->mapToGlobal(at);
+				for (const QEvent::Type type : { QEvent::MouseButtonPress, QEvent::MouseButtonRelease,
+						QEvent::MouseButtonDblClick, QEvent::MouseButtonRelease })
+				{
+					QMouseEvent event(type, at, global, Qt::LeftButton,
+						type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+					QApplication::sendEvent(pane->viewport(), &event);
+				}
+				settle();
+			};
+			const QColor doubleClickColor = lm::markerColor(lm::TextMarkers::DoubleClickColor);
+			// what a pane shows in the double click's color
+			const auto highlighted = [&doubleClickColor](DiffTextEdit *pane) {
+				QStringList texts;
+				const QStringList all = pane->markedTextsForTest();
+				const QList<QColor> colors = pane->markedColorsForTest();
+				for (int i = 0; i < all.size(); ++i)
+					if (colors.value(i) == doubleClickColor)
+						texts.append(all.at(i));
+				return texts;
+			};
+			const auto autoMarker = [markers]() {
+				return markers->markers().find(lm::TextMarkers::autoSelectionKey());
+			};
+			FileCompareView other;
+			QString otherError;
+			if (!other.compare(QStringList{ left, right }, &otherError))
+				return 2;
+			other.resize(1000, 600);
+			other.show();
+			settle();
+			// "pie", on the line that differs, its difference selected first
+			doubleClick(panes[0], 2, 8);
+			printf("  double click: \"%s\" selected; %s | %s | %s\n",
+				qPrintable(panes[0]->textCursor().selectedText()),
+				qPrintable(highlighted(panes[0]).join(QLatin1Char(' '))),
+				qPrintable(highlighted(panes[1]).join(QLatin1Char(' '))),
+				qPrintable(highlighted(other.paneForTest(0)).join(QLatin1Char(' '))));
+			check(autoMarker() != markers->markers().end()
+					&& autoMarker()->second.findWhat == QStringLiteral("pie")
+					&& autoMarker()->second.flags == lm::FindWholeWord
+					&& autoMarker()->second.color == lm::TextMarkers::DoubleClickColor
+					&& !autoMarker()->second.userDefined,
+				"a double click on a word: AUTO_SELECTION, the word as a whole word, the fifth color");
+			check(doubleClickColor == lm::syntaxColor(COLORINDEX_MARKERBKGND4)
+					&& highlighted(panes[0]) == QStringList{ QStringLiteral("pie") }
+					&& highlighted(panes[1]) == QStringList{ QStringLiteral("pie") }
+					&& highlighted(other.paneForTest(0)) == QStringList{ QStringLiteral("pie") },
+				"highlighted in both panes and in another comparison");
+			{
+				TextMarkerDialog dialog(QString(), 0, nullptr);
+				const QStringList inList = listed(&dialog);
+				dialog.applyForTest()->click();
+				settle();
+				check(!inList.join(QLatin1Char('|')).contains(QStringLiteral("pie"))
+						&& autoMarker() != markers->markers().end(),
+					"the Marker dialog lists it not, and its Apply keeps it");
+			}
+			markers->setMarkers(markers->markers(), false);
+			settle();
+			const bool offHidden = highlighted(panes[0]).isEmpty();
+			markers->setMarkers(markers->markers(), true);
+			settle();
+			check(offHidden && highlighted(panes[0]) == QStringList{ QStringLiteral("pie") },
+				"markers off: not drawn; on again: still there");
+			{
+				QKeyEvent right(QEvent::KeyPress, Qt::Key_Right, Qt::NoModifier);
+				QApplication::sendEvent(panes[0], &right);
+			}
+			settle();
+			check(autoMarker() == markers->markers().end() && highlighted(panes[0]).isEmpty()
+					&& highlighted(other.paneForTest(0)).isEmpty(),
+				"an arrow key: the selection changed, the highlight gone everywhere");
+			// "split" in the right pane, the caret then moved in the left one
+			doubleClick(panes[1], 1, 8);
+			const bool splitMarked = autoMarker() != markers->markers().end()
+				&& autoMarker()->second.findWhat == QStringLiteral("split")
+				&& highlighted(panes[0]) == QStringList{ QStringLiteral("split") };
+			put(view, 0, 2);
+			settle();
+			check(splitMarked && autoMarker() == markers->markers().end(),
+				"in the other pane too; a caret moved in any pane takes it away");
+		}
+
+		// --- an expression over two lines (GetMarkerTextBlocks, #3706) ---
+		{
+			markers->setMarkers(markers->markers(), true);
+			const QString lfLeft = dir.filePath(QStringLiteral("lines-l.txt"));
+			const QString lfRight = dir.filePath(QStringLiteral("lines-r.txt"));
+			write(lfLeft, "xa\nby\nza\nq\n");
+			write(lfRight, "xa\nby\nza\nr\n");
+			const QString crlf = dir.filePath(QStringLiteral("lines-crlf.txt"));
+			write(crlf, "xa\r\nby\r\n");
+			const QColor color2 = lm::markerColor(lm::TextMarkers::MarkerColor2);
+			// what a pane shows in Marker 2's color, line by line
+			const auto inColor2 = [&color2](DiffTextEdit *pane) {
+				QStringList texts;
+				const QStringList all = pane->markedTextsForTest();
+				const QList<QColor> colors = pane->markedColorsForTest();
+				for (int i = 0; i < all.size(); ++i)
+					if (colors.value(i) == color2)
+						texts.append(all.at(i));
+				return texts;
+			};
+			FileCompareView lines;
+			QString linesError;
+			if (!lines.compare(QStringList{ lfLeft, lfRight }, &linesError))
+				return 2;
+			lines.resize(800, 400);
+			lines.show();
+			markers->setMarker(QStringLiteral("MARKER8888"), QStringLiteral("a\\nb"),
+				lm::FindRegExp, lm::TextMarkers::MarkerColor2);
+			settle();
+			const QStringList lf = inColor2(lines.paneForTest(0));
+			const QList<lm::TextMarkers::Stretch> first = markers->stretches(0, 4,
+				[](int l) { return QStringList{ "xa", "by", "za", "q" }.value(l); },
+				[](int) { return QStringLiteral("\n"); });
+			const QList<lm::TextMarkers::Stretch> second = markers->stretches(1, 4,
+				[](int l) { return QStringList{ "xa", "by", "za", "q" }.value(l); },
+				[](int) { return QStringLiteral("\n"); });
+			printf("  over two lines: %s\n", qPrintable(lf.join(QLatin1Char(' '))));
+			check(lf == QStringList{ QStringLiteral("a"), QStringLiteral("b") }
+					&& first.size() == 1 && first.at(0).start == 1 && first.at(0).length == 1
+					&& second.size() == 1 && second.at(0).start == 0 && second.at(0).length == 1,
+				"a\\nb: the end of one line and the start of the next, a lone \"za\" not");
+			{
+				FileCompareView windows;
+				if (!windows.compare(QStringList{ crlf, crlf }, &linesError))
+					return 2;
+				windows.resize(800, 400);
+				windows.show();
+				markers->setMarker(QStringLiteral("MARKER8888"), QStringLiteral("a\\r\\nb"),
+					lm::FindRegExp, lm::TextMarkers::MarkerColor2);
+				settle();
+				const QStringList crlfMarked = inColor2(windows.paneForTest(0));
+				markers->setMarker(QStringLiteral("MARKER8888"), QStringLiteral("a\\nb"),
+					lm::FindRegExp, lm::TextMarkers::MarkerColor2);
+				settle();
+				check(crlfMarked == QStringList{ QStringLiteral("a"), QStringLiteral("b") }
+						&& inColor2(windows.paneForTest(0)).isEmpty(),
+					"CR LF lines: a\\r\\nb across them (one break), a\\nb not, as upstream's");
+			}
+			const QString report = dir.filePath(QStringLiteral("lines.html"));
+			QString reportError;
+			const bool written = lm::writeFileReport({ &lines }, report, lm::fileReportOptions(), &reportError);
+			QFile reportFile(report);
+			const QString page = reportFile.open(QIODevice::ReadOnly)
+				? QString::fromUtf8(reportFile.readAll()) : QString();
+			check(written && page.count(QStringLiteral("<span class=\"sf3b24\">a</span>")) == 2
+					&& page.count(QStringLiteral("<span class=\"sf3b24\">b</span>")) == 2,
+				"the report: the same two parts, on each side");
+			markers->deleteMarker(QStringLiteral("MARKER8888"));
+		}
 
 		// --- the Edit menu ---
 		{
@@ -15147,7 +15900,13 @@ int main(int argc, char *argv[])
 		check(startFolder == dir.path() && view.paths().at(0) == fourth
 				&& view.paneForTest(0)->data() == QByteArray("fourth bytes")
 				&& NewComparisonView::savedHistory().value(0) == fourth,
-			"Open: from the caption's folder, the file chosen in the pane");
+			"Open: from the path's folder, the file chosen in the pane");
+		// a caption that is a description, as -dl gives one, has no folder:
+		// the path's is taken (WinMerge #3806)
+		startFolder = QStringLiteral("none");
+		bar->setOriginalText(QStringLiteral("Mine"));
+		bar->showMenu(QPoint());
+		check(startFolder == dir.path(), "Open: from the path's folder, not the description's");
 		FilepathEdit::setOpenDialogForTest(nullptr);
 
 		// --- Open Clipboard ---
@@ -15961,6 +16720,68 @@ int main(int argc, char *argv[])
 		check(opened3 == QStringList{ QStringLiteral("l3/l.txt | m3/m.txt | r3/r.txt") }
 				&& menu3.findChild<QAction *>(QStringLiteral("compareLeft1Left2")) == nullptr,
 			"three-way: one item of each side compares, each on its side; no non-horizontal pairs");
+
+		// the selection, the current item and Shift's anchor stay with the
+		// items when the sort order changes (WinMerge #3807, whose list
+		// kept them by row)
+		{
+			QTreeWidget *tree = view.treeForTest();
+			view.resize(700, 400);
+			view.show();
+			QCoreApplication::processEvents();
+			const auto selectedNames = [tree]() {
+				QStringList names;
+				for (QTreeWidgetItem *item : tree->selectedItems())
+					names.append(item->text(0));
+				names.sort();
+				return names;
+			};
+			const auto rowOf = [tree](const QString &name) -> QTreeWidgetItem * {
+				for (QTreeWidgetItemIterator it(tree); *it != nullptr; ++it)
+					if ((*it)->text(0) == name)
+						return *it;
+				return nullptr;
+			};
+			const auto turn = [tree](Qt::SortOrder order) {
+				tree->sortByColumn(0, order);
+				QCoreApplication::processEvents();
+			};
+			// two selected, a third current
+			view.selectRowsForTest({ QStringLiteral("b-left.txt"), QStringLiteral("both2.txt") });
+			QTreeWidgetItem *current = rowOf(QStringLiteral("both1.txt"));
+			if (current != nullptr)
+				tree->setCurrentItem(current, 0, QItemSelectionModel::NoUpdate);
+			const QStringList before = selectedNames();
+			turn(Qt::DescendingOrder);
+			const bool kept = current != nullptr
+				&& before == QStringList({ QStringLiteral("b-left.txt"), QStringLiteral("both2.txt") })
+				&& selectedNames() == before && tree->currentItem() == current;
+			// a click on one, the order turned back, Shift+Down
+			QTreeWidgetItem *clicked = rowOf(QStringLiteral("both1.txt"));
+			bool extends = false;
+			if (clicked != nullptr)
+			{
+				tree->scrollToItem(clicked);
+				const QPoint at = tree->visualItemRect(clicked).center();
+				QMouseEvent press(QEvent::MouseButtonPress, at, tree->viewport()->mapToGlobal(at),
+					Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+				QApplication::sendEvent(tree->viewport(), &press);
+				QMouseEvent release(QEvent::MouseButtonRelease, at, tree->viewport()->mapToGlobal(at),
+					Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+				QApplication::sendEvent(tree->viewport(), &release);
+				turn(Qt::AscendingOrder);
+				tree->setFocus();
+				QKeyEvent down(QEvent::KeyPress, Qt::Key_Down, Qt::ShiftModifier);
+				QApplication::sendEvent(tree, &down);
+				const QTreeWidgetItem *below = tree->itemBelow(clicked);
+				QStringList expected = { clicked->text(0), below != nullptr ? below->text(0) : QString() };
+				expected.sort();
+				extends = below != nullptr && selectedNames() == expected;
+			}
+			check(kept && extends,
+				"sorting: the selection and the current item go with the items, Shift extends from the one clicked");
+			view.hide();
+		}
 
 		printf("ok: %d\n", ok);
 		return ok ? 0 : 1;
@@ -17013,8 +17834,8 @@ int main(int argc, char *argv[])
 		write(root + QStringLiteral("/R/sub/c.txt"), "2\n");
 		qputenv("LM_PROJECT_TEST", root.toUtf8());
 
-		// a project as WinMerge writes it: CRLF, tabs, an unpacker
-		// LibreMerge has no use for, a relative path and a variable
+		// a project as WinMerge writes it: CRLF, tabs, an unpacker and an
+		// aligner LibreMerge has no use for, a relative path and a variable
 		const QString textProject = root + QStringLiteral("/text.WinMerge");
 		write(textProject,
 			"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<project>\r\n\t<paths>\r\n"
@@ -17022,6 +17843,7 @@ int main(int argc, char *argv[])
 			"\t\t<left-desc>Mine</left-desc>\r\n\t\t<filter>*.txt</filter>\r\n"
 			"\t\t<subfolders>0</subfolders>\r\n\t\t<left-readonly>1</left-readonly>\r\n"
 			"\t\t<right-readonly>0</right-readonly>\r\n\t\t<unpacker>Foo</unpacker>\r\n"
+			"\t\t<aligner>PreventBlankLineMatch</aligner>\r\n"
 			"\t\t<white-spaces>2</white-spaces>\r\n\t\t<ignore-case>1</ignore-case>\r\n"
 			"\t\t<compare-method>1</compare-method>\r\n\t</paths>\r\n</project>\r\n");
 		{
@@ -17085,6 +17907,38 @@ int main(int argc, char *argv[])
 					&& again.tableDelimiter == QLatin1Char('\t') && again.ignoreLineBreaks == true
 					&& again.ignoreCase == false && again.hiddenItems == item.hiddenItems,
 				"save: what is written reads back");
+		}
+		{
+			// hidden items whole, however the reader cuts their text: 500
+			// names over several reads, CDATA and a comment inside one, and
+			// an empty element, an empty name as upstream (WinMerge #3818)
+			lm::ProjectFile project;
+			lm::ProjectFileItem item;
+			item.hasLeft = item.hasRight = true;
+			item.left = QStringLiteral("/l");
+			item.right = QStringLiteral("/r");
+			for (int i = 0; i < 500; ++i)
+				item.hiddenItems.append(QStringLiteral("example_file_%1.tab").arg(i));
+			project.items.append(item);
+			const QString many = root + QStringLiteral("/many.WinMerge");
+			QString error;
+			lm::ProjectFile back;
+			const bool roundTrip = project.save(many, &error) && back.read(many, &error)
+				&& back.items.value(0).hiddenItems == item.hiddenItems;
+			const QString pieces = root + QStringLiteral("/pieces.WinMerge");
+			write(pieces,
+				"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<project>\n\t<paths>\n"
+				"\t\t<left>/l</left>\n\t\t<right>/r</right>\n\t\t<hidden-list>\n"
+				"\t\t\t<hidden-item>a<![CDATA[b]]>c</hidden-item>\n"
+				"\t\t\t<hidden-item>d<!-- x -->e</hidden-item>\n"
+				"\t\t\t<hidden-item></hidden-item>\n"
+				"\t\t</hidden-list>\n\t</paths>\n</project>\n");
+			lm::ProjectFile split;
+			const bool read = split.read(pieces, &error);
+			check(roundTrip && read
+					&& split.items.value(0).hiddenItems == QStringList({ QStringLiteral("abc"),
+						QStringLiteral("de"), QString() }),
+				"hidden items: each name whole, an empty element an empty name");
 		}
 
 		{
@@ -17923,6 +18777,39 @@ int main(int argc, char *argv[])
 				"read: Windows' own taken in silence, the others told, values not taken for paths");
 		}
 		{
+			// upstream's -aligner (#3777) takes a pipeline as -prediffer does
+			const Cmd cmd = parse({ QStringLiteral("-aligner"), QStringLiteral("le:trim(Line)"),
+				QStringLiteral("-prediffer"), QStringLiteral("le:trim(Line)"), QStringLiteral("a.txt"),
+				QStringLiteral("b.txt") });
+			check(cmd.paths == QStringList({ QDir::current().absoluteFilePath(QStringLiteral("a.txt")),
+						QDir::current().absoluteFilePath(QStringLiteral("b.txt")) })
+					&& cmd.unsupported == QStringList({ QStringLiteral("-aligner"), QStringLiteral("-prediffer") })
+					&& cmd.errors.isEmpty(),
+				"read: -aligner told as unsupported, its pipeline not taken for a path");
+		}
+		{
+			// -al, -am, -ar: the panes to auto-merge into
+			const Cmd cmd = parse({ QStringLiteral("-al"), QStringLiteral("-am"), QStringLiteral("-ar"),
+				QStringLiteral("-clipboard-compare") });
+			check((cmd.leftFlags & Cmd::AutoMerge) && (cmd.middleFlags & Cmd::AutoMerge)
+					&& (cmd.rightFlags & Cmd::AutoMerge)
+					&& cmd.unsupported == QStringList({ QStringLiteral("-clipboard-compare") })
+					&& cmd.errors.isEmpty(),
+				"read: -al, -am and -ar asked of their panes");
+		}
+		{
+			// -displayfilter, -fd (#3764): a value of their own, as -f has
+			const Cmd shortName = parse({ QStringLiteral("-fd"), QStringLiteral("*.txt"), left, right });
+			const Cmd longName = parse({ QStringLiteral("-DisplayFilter"),
+				QStringLiteral("Line contains \"b\""), left, right });
+			check(shortName.displayFilter == QStringLiteral("*.txt") && shortName.paths.size() == 2
+					&& longName.displayFilter == QStringLiteral("Line contains \"b\"")
+					&& longName.paths.size() == 2 && shortName.errors.isEmpty()
+					&& longName.errors.isEmpty() && shortName.unsupported.isEmpty()
+					&& longName.unsupported.isEmpty(),
+				"read: -fd and -displayfilter, the filter not taken for a path");
+		}
+		{
 			const Cmd cmd = parse({ QStringLiteral("-noninteractive"), QStringLiteral("-EnableExitCode"),
 				QStringLiteral("-noprefs"), QStringLiteral("-o"), QStringLiteral("out.txt"),
 				QStringLiteral("-inifile"), QStringLiteral("opts.ini") });
@@ -18005,6 +18892,101 @@ int main(int argc, char *argv[])
 				window.findChild<QTabWidget *>()->currentWidget());
 			check(view != nullptr && view->diffCount() == 1 && view->diffRowsForTest() == QList<int>({ 1 }),
 				"-t table: text files as tables, by the delimiter given");
+		}
+		// -displayfilter, -fd: the comparison opens with the filter applied
+		// in its bar, kept out of the bar's list (ParseArgsAndDoOpen)
+		{
+			const QStringList lineHistory = lm::fileFilterHistory(lm::lineDisplayFilterHistoryKey());
+			const QStringList itemHistory = lm::fileFilterHistory(lm::displayFilterHistoryKey());
+			const QString many = dir.filePath(QStringLiteral("many.txt"));
+			const QString many2 = dir.filePath(QStringLiteral("many2.txt"));
+			write(many, "apple\nbanana\ncherry\n");
+			write(many2, "apple\nblueberry\ncherry\n");
+			{
+				MainWindow window;
+				window.openFromCommandLine(parse({ QStringLiteral("-u"), QStringLiteral("-fd"),
+					QStringLiteral("an"), many, many2 }));
+				FileCompareView *view = fileView(window);
+				DisplayFilterBar *bar = view != nullptr ? view->displayFilterBarForTest() : nullptr;
+				check(bar != nullptr && bar->filterText() == QStringLiteral("an")
+						&& bar->field()->isApplied() && view->displayFilter() == QStringLiteral("an")
+						&& view->lineHiddenForTest(0) && !view->lineHiddenForTest(1),
+					"-fd: files open with the bar applied, the lines without the text hidden");
+			}
+			{
+				MainWindow window;
+				window.openFromCommandLine(parse({ QStringLiteral("-u"), QStringLiteral("-fd"),
+					QStringLiteral("le:Line contains"), many, many2 }));
+				FileCompareView *view = fileView(window);
+				DisplayFilterBar *bar = view != nullptr ? view->displayFilterBarForTest() : nullptr;
+				check(bar != nullptr && bar->filterText() == QStringLiteral("le:Line contains")
+						&& !bar->field()->isApplied(),
+					"-fd: an expression that does not read, in the bar, not applied");
+			}
+			{
+				const QString fruits = dir.filePath(QStringLiteral("fruits.txt"));
+				const QString fruits2 = dir.filePath(QStringLiteral("fruits2.txt"));
+				write(fruits, "id;name\n1;apple\n2;pear\n3;fig\n");
+				write(fruits2, "id;name\n1;apple\n2;plum\n3;fig\n");
+				MainWindow window;
+				window.openFromCommandLine(parse({ QStringLiteral("-u"), QStringLiteral("-t"),
+					QStringLiteral("table"), QStringLiteral("-table-delimiter"), QStringLiteral(";"),
+					QStringLiteral("-displayfilter"), QStringLiteral("p"), fruits, fruits2 }));
+				auto *view = qobject_cast<TableCompareView *>(
+					window.findChild<QTabWidget *>()->currentWidget());
+				DisplayFilterBar *bar = view != nullptr ? view->displayFilterBarForTest() : nullptr;
+				check(bar != nullptr && bar->field()->isApplied()
+						&& view->shownRowsForTest(0) == QStringList({ QStringLiteral("1;apple"),
+							QStringLiteral("2;pear") }),
+					"-displayfilter on a table: the rows without the text hidden");
+			}
+			{
+				const QString folderA = dir.filePath(QStringLiteral("fdA"));
+				const QString folderB = dir.filePath(QStringLiteral("fdB"));
+				QDir().mkpath(folderA);
+				QDir().mkpath(folderB);
+				for (const QString &folder : { folderA, folderB })
+				{
+					write(folder + QStringLiteral("/one.txt"), "1\n");
+					write(folder + QStringLiteral("/two.md"), "2\n");
+				}
+				MainWindow window;
+				window.openFromCommandLine(parse({ QStringLiteral("-u"), QStringLiteral("-fd"),
+					QStringLiteral("*.txt"), folderA, folderB }));
+				auto *folder = qobject_cast<FolderCompareView *>(
+					window.findChild<QTabWidget *>()->currentWidget());
+				for (int i = 0; folder != nullptr && folder->isComparingForTest() && i < 500; ++i)
+				{
+					QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+					QThread::msleep(10);
+				}
+				DisplayFilterBar *bar = folder != nullptr ? folder->displayFilterBarForTest() : nullptr;
+				check(bar != nullptr && bar->filterText() == QStringLiteral("*.txt")
+						&& bar->field()->isApplied() && folder->hiddenRowsForTest() == 1,
+					"-fd on folders: the bar applied, the other items hidden");
+			}
+			{
+				MainWindow window;
+				window.openFromCommandLine(parse({ QStringLiteral("-u"), QStringLiteral("-t"),
+					QStringLiteral("binary"), QStringLiteral("-fd"), QStringLiteral("an"), many, many2 }));
+				check(window.findChild<DisplayFilterBar *>() == nullptr,
+					"-fd on a binary comparison: no bar");
+			}
+			{
+				MainWindow window;
+				window.openFromCommandLine(parse({ QStringLiteral("-fd"), QStringLiteral("an") }));
+				const bool startBlank = window.findChild<DisplayFilterBar *>() == nullptr;
+				MainWindow blank;
+				blank.openFromCommandLine(parse({ QStringLiteral("-new"), QStringLiteral("-fd"),
+					QStringLiteral("an") }));
+				FileCompareView *view = fileView(blank);
+				check(startBlank && view != nullptr && view->displayFilterBarForTest() != nullptr
+						&& view->displayFilterBarForTest()->field()->isApplied(),
+					"-fd with -new: the blank comparison's bar; without -new, none");
+			}
+			check(lm::fileFilterHistory(lm::lineDisplayFilterHistoryKey()) == lineHistory
+					&& lm::fileFilterHistory(lm::displayFilterHistoryKey()) == itemHistory,
+				"-fd: the bars' lists as they were");
 		}
 		const QString script = dir.filePath(QStringLiteral("script"));
 		const QString script2 = dir.filePath(QStringLiteral("script2"));
@@ -20449,6 +21431,8 @@ int main(int argc, char *argv[])
 			const QString backupDir = path(QStringLiteral("backup"));
 			const QString j = path(QStringLiteral("backup/j.txt"));
 			QFile::setPermissions(backupDir, QFile::ReadOwner | QFile::ExeOwner);
+			// root (a container's user) writes in it all the same
+			const bool locked = !QFileInfo(backupDir).isWritable();
 			asked.clear();
 			answers = { backupDir };
 			onAnswer = [backupDir](const QString &) {
@@ -20459,9 +21443,11 @@ int main(int argc, char *argv[])
 			onAnswer = nullptr;
 			check(made && QFileInfo::exists(j + QStringLiteral(".bak")),
 				"a backup beside the file: made once its folder is given");
-			check(asked.size() == 1 && asked.first().first == backupDir
-					&& asked.first().second.contains(QDir::toNativeSeparators(backupDir)),
-				"its folder asked for, named in the message");
+			check(locked ? asked.size() == 1 && asked.first().first == backupDir
+						&& asked.first().second.contains(QDir::toNativeSeparators(backupDir))
+					: asked.isEmpty(),
+				locked ? "its folder asked for, named in the message"
+					: "root writes in it as it is: no question");
 			asked.clear();
 			QFile::remove(j + QStringLiteral(".bak"));
 			check(lm::createBackup(nullptr, false, j) && asked.isEmpty(),
@@ -21195,6 +22181,82 @@ int main(int argc, char *argv[])
 			answerYes = true;
 		}
 
+		// --- a table's prediffer, aligner and layouts (#3839) ---
+		{
+			const QString lt = dir.filePath(QStringLiteral("left/t.csv"));
+			const QString rt = dir.filePath(QStringLiteral("right/t.csv"));
+			write(lt, "id,name,price\n1,apple,10\n2,pear,20\n");
+			write(rt, "id,name,price\n1,apple,11\n2,PEAR,21\n");
+			const bool plugins = mgr->GetBool(OPT_PLUGINS_ENABLED);
+			mgr->Set(OPT_PLUGINS_ENABLED, true);
+			lm::PatchSettings tableSettings;
+			tableSettings.resultFile = out;
+			lm::PatchFiles tablePair;
+			tablePair.lfile = lt;
+			tablePair.rfile = rt;
+			lm::writePatchFile({ tablePair }, tableSettings);
+			check(read(out) == "2,3c2,3\n< 1,apple,10\n< 2,pear,20\n---\n> 1,apple,11\n> 2,PEAR,21\n",
+				"a table without its pipelines: every row that differs");
+			tablePair.prediffer = QStringLiteral("le:ColumnRange(\"!3\")");
+			tablePair.tablePropsLeft = { true, ',', '"', true };
+			tablePair.tablePropsRight = { true, ',', '"', true };
+			lm::writePatchFile({ tablePair }, tableSettings);
+			printf("  %s\n", read(out).replace('\n', "\\n").constData());
+			check(read(out) == "3c3\n< 2,pear,20\n---\n> 2,PEAR,21\n",
+				"the price ignored: one hunk, the rows as they are, their price too");
+			tableSettings.outputStyle = 2;
+			tableSettings.contextLines = 1;
+			lm::writePatchFile({ tablePair }, tableSettings);
+			check(read(out).endsWith("@@ -2,2 +2,2 @@\n 1,apple,10\n-2,pear,20\n+2,PEAR,21\n"),
+				"Unified: the same hunk, the context line the left file's");
+			tableSettings.outputStyle = 8;
+			lm::writePatchFile({ tablePair }, tableSettings);
+			const QByteArray html = read(out);
+			check(html.contains("<td class=\"vc_diff_change\">&nbsp;2,pear,20\n")
+					&& html.contains("<td class=\"vc_diff_change\">&nbsp;2,PEAR,21\n")
+					&& html.contains("<td class=\"vc_diff_nochange\">&nbsp;1,apple,11\n")
+					&& !html.contains("vc_diff_change\">&nbsp;1,apple"),
+				"HTML: the row that differs changed, the one only its price does context");
+			tableSettings.outputStyle = 0;
+			tableSettings.contextLines = 0;
+			mgr->Set(OPT_PLUGINS_ENABLED, false);
+			lm::writePatchFile({ tablePair }, tableSettings);
+			check(read(out).startsWith("2,3c2,3\n"), "plugins off: the pipelines not run, as upstream");
+			mgr->Set(OPT_PLUGINS_ENABLED, true);
+
+			// PATCHFILES::swap_sides: the layouts and the pipelines' files
+			lm::PatchFiles swapped = tablePair;
+			swapped.prediffer = QStringLiteral("le:2:ColumnRange(\"!2\")");
+			swapped.aligner = QStringLiteral("le:1:ColumnRange(\"!1\")|le:trim(Line)");
+			swapped.tablePropsLeft = { true, ';', '"', true };
+			swapped.swapSides();
+			check(swapped.lfile == rt && swapped.prediffer == QStringLiteral("le:1:ColumnRange(\"!2\")")
+					&& swapped.aligner == QStringLiteral("le:2:ColumnRange(\"!1\")|le:trim(Line)")
+					&& swapped.tablePropsRight.delimiter == ';' && swapped.tablePropsLeft.delimiter == ',',
+				"swapped: the layouts, and the pipelines' files 1 and 2");
+
+			// the aligner: the hunks follow the rows' pairing
+			write(lt, "id,name\n1,apple\n2,pear\n3,plum\n");
+			write(rt, "id,name\n11,apple\n13,plum\n");
+			lm::PatchFiles aligned;
+			aligned.lfile = lt;
+			aligned.rfile = rt;
+			lm::writePatchFile({ aligned }, tableSettings);
+			const QByteArray plain = read(out);
+			aligned.aligner = QStringLiteral("le:ColumnRange(\"!1\")");
+			aligned.tablePropsLeft = { true, ',', '"', true };
+			aligned.tablePropsRight = { true, ',', '"', true };
+			lm::writePatchFile({ aligned }, tableSettings);
+			const QByteArray byNames = read(out);
+			printf("  %s\n  %s\n", QByteArray(plain).replace('\n', "\\n").constData(),
+				QByteArray(byNames).replace('\n', "\\n").constData());
+			check(plain != byNames && byNames.contains("3d2\n< 2,pear\n")
+					&& byNames.contains("< 1,apple\n---\n> 11,apple\n")
+					&& byNames.contains("< 3,plum\n---\n> 13,plum\n"),
+				"the id excluded from the alignment: pear alone deleted, the others paired");
+			mgr->Set(OPT_PLUGINS_ENABLED, plugins);
+		}
+
 		// --- the open comparisons ---
 		{
 			const QString c = dir.filePath(QStringLiteral("left/y.txt"));
@@ -21225,8 +22287,32 @@ int main(int argc, char *argv[])
 			check(called && offered.size() == 2 && offered.at(0).lfile == a && offered.at(0).rfile == b
 					&& !offered.at(0).checked && offered.at(1).checked
 					&& offered.at(0).diffStatus == static_cast<int>(lm::DiffImage::TextDiff)
-					&& offered.at(1).diffStatus == static_cast<int>(lm::DiffImage::TextSame),
+					&& offered.at(1).diffStatus == static_cast<int>(lm::DiffImage::TextSame)
+					&& offered.at(0).prediffer.isEmpty() && !offered.at(0).tablePropsLeft.istable,
 				"every comparison in the list, the one in front checked");
+			{
+				// a table's pipelines and layouts go with it (#3839)
+				const QString lt = dir.filePath(QStringLiteral("left/u.csv"));
+				const QString rt = dir.filePath(QStringLiteral("right/u.csv"));
+				write(lt, "id,name\n1,apple\n");
+				write(rt, "id,name\n2,apple\n");
+				window.openTableComparison(lt, rt);
+				settle();
+				TableCompareView *table = window.findChild<TableCompareView *>();
+				if (table == nullptr)
+					return 2;
+				table->ignoreColumnInComparison(1, QString(), false);
+				table->excludeColumnFromAlignment(0, QStringLiteral("2"), false);
+				called = false;
+				generate->trigger();
+				const lm::PatchFiles tableItem = offered.value(2);
+				check(called && offered.size() == 3 && tableItem.lfile == lt
+						&& tableItem.prediffer == QStringLiteral("le:ColumnRange(\"!2\")")
+						&& tableItem.aligner == QStringLiteral("le:2:ColumnRange(\"!1\")")
+						&& tableItem.tablePropsLeft.istable && tableItem.tablePropsLeft.delimiter == ','
+						&& tableItem.tablePropsRight.istable,
+					"a table's item: its prediffer, its aligner and its layouts");
+			}
 			auto views = window.findChildren<FileCompareView *>();
 			if (views.isEmpty())
 				return 2;
@@ -21282,9 +22368,6 @@ int main(int argc, char *argv[])
 		lm::setMessageSinkForTest([&messages](const QString &text) { messages.append(text); });
 		namespace R = lm::report;
 		const lm::DiffColors &C = lm::diffColors();
-		const auto hex = [](const QColor &c) {
-			return QString::asprintf("#%02x%02x%02x", c.red(), c.green(), c.blue());
-		};
 
 		// --- CCrystalTextView's pieces ---
 		check(R::columnName(0) == QStringLiteral("A") && R::columnName(25) == QStringLiteral("Z")
@@ -21411,9 +22494,51 @@ int main(int argc, char *argv[])
 		check(page.contains(QStringLiteral("<td class=\"ln\">1</td><td class=\"sf3b2\"><code><span class=\"sf3b2\">same</span></code></td>\n"))
 				&& page.contains(QStringLiteral("<td class=\"ln\"><a id=\"d1_1\" href=\"#d1_1\">2</a></td>"))
 				&& page.contains(QStringLiteral(">&nbsp;&amp; &lt;x&gt;</span>"))
-				&& page.contains(QStringLiteral("<td class=\"ln\"></td><td style=\"color: ") + hex(C.diffText)
-					+ QStringLiteral("; background-color: ")),
+				// (a scheme may leave the text's color to the syntax's, as VS Dark does)
+				&& page.contains(QStringLiteral("<td class=\"ln\"></td><td ")
+					+ R::htmlAttribute(R::NormalText, R::Bkgnd, C.diffText, C.diffDeleted, true)
+					+ QLatin1Char('>')),
 			"lines: common in classes, an anchor on the difference, a filler");
+		{
+			// the ghost lines' hatch (#3810): td.gl's stripes in the normal
+			// text's color, the filler's cell marked; once off, no stripes,
+			// the cell marked still (GetHTMLLine's bGhostLine asks no option)
+			const QColor normal = R::colorOf(R::NormalText);
+			const QString stripes = QStringLiteral("td.gl { background-image: repeating-linear-gradient("
+				"-45deg, transparent 0px, transparent calc(0.4714em - 2px), rgba(%1, %2, %3, 0.10) "
+				"calc(0.4714em - 2px), rgba(%1, %2, %3, 0.10) 0.4714em); }\n")
+				.arg(normal.red()).arg(normal.green()).arg(normal.blue());
+			const bool on = page.count(stripes) == 1 && page.count(QStringLiteral(" class=\"gl\"")) == 1
+				&& R::htmlAttribute(R::NormalText, R::Bkgnd, QColor(), QColor(), true)
+					== QStringLiteral("class=\"sf3b2\"");
+			GetOptionsMgr()->SaveOption(OPT_DELETED_LINE_STYLE, 0);
+			lm::reloadColors();
+			const QString off = dir.filePath(QStringLiteral("off.html"));
+			check(lm::writeFileReport({ &text }, off, options, &error), "the report without the hatch written");
+			const QString plain = read(off);
+			GetOptionsMgr()->SaveOption(OPT_DELETED_LINE_STYLE, 1);
+			lm::reloadColors();
+			check(on && !plain.contains(QStringLiteral("td.gl"))
+					&& plain.count(QStringLiteral(" class=\"gl\"")) == 1,
+				"ghost lines: td.gl and the filler's class=\"gl\", no td.gl with the hatch off");
+		}
+		{
+			// a Mark All highlight: GetHTMLLine takes the markers' blocks, the
+			// word's span in Marker 1's class (for which upstream's
+			// GetHTMLStyles writes no rule, the search marker's alike)
+			lm::TextMarkers *markers = lm::TextMarkers::instance();
+			const bool wasEnabled = markers->enabled();
+			markers->setMarkers(markers->markers(), true);
+			markers->markAll(lm::TextMarkers::MarkerColor1, QStringLiteral("same"), lm::FindWholeWord);
+			const QString marked = dir.filePath(QStringLiteral("marked.html"));
+			check(lm::writeFileReport({ &text }, marked, options, &error), "a report with a Mark All highlight");
+			const QString withMark = read(marked);
+			check(withMark.count(QStringLiteral("<span class=\"sf3b23\">same</span>")) == 2
+					&& !page.contains(QStringLiteral("sf3b23")),
+				"the word in Marker 1's class (COLORINDEX_MARKERBKGND1), on both sides");
+			markers->clearAllHighlights();
+			markers->setMarkers(markers->markers(), wasEnabled);
+		}
 		check(page.count(QStringLiteral("class=\"sf3b2\"")) > 0 && page.count(QStringLiteral(".sf3b2 {")) == 1
 				&& !page.contains(QStringLiteral("data-group")),
 			"the styles once; no scroll script without a table or an image");
@@ -22780,6 +23905,26 @@ int main(int argc, char *argv[])
 				"YAML: the line typed in takes its colors at once");
 		}
 
+		// F#'s built-in parser keeps a comment's depth in the cookie's high
+		// bits: from 128 levels up the state is negative, and the next line
+		// is still in the comment
+		{
+			const QString leftFs = dir.filePath(QStringLiteral("left.fs"));
+			const QString rightFs = dir.filePath(QStringLiteral("right.fs"));
+			write(leftFs, QByteArray("(*").repeated(130) + "\nlet x = 1\n");
+			write(rightFs, "let x = 1\nlet y = 2\n");
+			FileCompareView view;
+			QString error;
+			if (!view.compare(leftFs, rightFs, &error))
+				return 2;
+			view.resize(900, 400);
+			view.show();
+			settle();
+			check(colorAt(view, 0, 1, 0) == color(view, 0, COLORINDEX_COMMENT)
+					&& view.paneForTest(0)->document()->firstBlock().userState() < -1,
+				"F#: a comment nested 130 levels goes on to the next line");
+		}
+
 		// a multi-line string closed on the third line: the second is in it
 		// (colored as the string, the inner of the captures holding it),
 		// until the opening line becomes a comment
@@ -23021,6 +24166,61 @@ int main(int argc, char *argv[])
 			view.resetIgnoredColumnsInComparison();
 			check(view.prediffPipelineForTest().isEmpty() && view.diffCount() == 1,
 				"Reset All takes both items");
+		}
+
+		// CMergeDoc::ExcludeColumnFromAlignment (#3777): the same
+		// expression in the aligner, which pairs the rows by the other
+		// columns; the column's differences stay shown
+		write(left, "id,name\n1,apple\n2,pear\n3,plum\n");
+		write(right, "id,name\n11,apple\n13,plum\n");
+		{
+			TableCompareView view;
+			QString error;
+			if (!view.compare(left, right, &error))
+				return 2;
+			const QStringList before = view.shownRowsForTest(1);
+			printf("  before: %s\n", qPrintable(before.join(QStringLiteral(" | "))));
+			{
+				QMenu menu;
+				view.buildHeaderMenu(0, -1, &menu);
+				check(menu.findChild<QMenu *>(QStringLiteral("excludeColumnFromAlignment")) != nullptr
+						&& !action(menu, "excludeColumnInAllPanes")->isEnabled()
+						&& !action(menu, "excludeColumnInThisPane")->isEnabled()
+						&& !action(menu, "excludeColumnHint")->isEnabled()
+						&& action(menu, "excludeColumnResetAll")->isEnabled()
+						&& action(menu, "excludeColumnHint")->text() == action(menu, "ignoreColumnHint")->text(),
+					"Exclude This Column from Alignment: as the Ignore, past the last column");
+			}
+			{
+				QMenu menu;
+				view.buildHeaderMenu(0, 0, &menu);
+				QAction *allPanes = action(menu, "excludeColumnInAllPanes");
+				check(allPanes->isEnabled(), "a column clicked can be excluded");
+				allPanes->trigger();
+			}
+			const QStringList leftRows = view.shownRowsForTest(0);
+			const QStringList rightRows = view.shownRowsForTest(1);
+			printf("  aligner: %s; %s / %s\n", qPrintable(view.alignPipeline()),
+				qPrintable(leftRows.join(QStringLiteral(" | "))), qPrintable(rightRows.join(QStringLiteral(" | "))));
+			check(view.alignPipeline() == QStringLiteral("le:ColumnRange(\"!1\")")
+					&& view.prediffPipelineForTest().isEmpty()
+					&& leftRows == QStringList({ QStringLiteral("1,apple"), QStringLiteral("2,pear"), QStringLiteral("3,plum") })
+					&& rightRows == QStringList({ QStringLiteral("11,apple"), QString(), QStringLiteral("13,plum") }),
+				"the id left out of the pairing: each name on the row of its own");
+			check(view.diffCount() >= 2 && view.cellDiffersForTest(1, 0, 0) && !view.cellDiffersForTest(1, 0, 1),
+				"the ids still differ, the names do not");
+			view.excludeColumnFromAlignment(1, QStringLiteral("2"), true);
+			check(view.alignPipeline() == QStringLiteral("le:ColumnRange(\"!1\")|le:2:ColumnRange(\"!2\")"),
+				"This Pane Only: an item for that file");
+			{
+				QMenu menu;
+				view.buildHeaderMenu(0, 0, &menu);
+				action(menu, "excludeColumnResetAll")->trigger();
+			}
+			check(view.alignPipeline().isEmpty() && view.shownRowsForTest(1) == before,
+				"Reset All: the rows paired as before");
+			check(!view.isModified() && read(right) == "id,name\n11,apple\n13,plum\n",
+				"the files stay as they were");
 		}
 
 		printf("ok: %d\n", ok);
@@ -24009,6 +25209,508 @@ int main(int argc, char *argv[])
 			&& view.diffCount() == 0;
 		printf("merged ok: %d, undone: %d, redone: %d\n", ok, undone, redone);
 		return (ok && undone && redone) ? 0 : 1;
+	}
+
+	if (parser.isSet(selftestGhostHatchOpt))
+	{
+		// WinMerge's hatch over the ghost lines (#3810, DrawSingleLine and
+		// DrawHatch): "/" lines a tenth of the way from the background to
+		// the text, over the whole line, fixed to the text as it scrolls;
+		// none with Colors > Differences' "Hatch deleted lines" off
+		QTemporaryDir dir;
+		if (!dir.isValid())
+			return 2;
+		bool ok = true;
+		const auto check = [&ok](bool condition, const char *what)
+		{
+			printf("%-62s %s\n", what, condition ? "ok" : "FAILED");
+			ok = ok && condition;
+		};
+		const auto write = [&dir](const char *name, const QByteArray &bytes)
+		{
+			const QString path = dir.filePath(QString::fromLatin1(name));
+			QFile f(path);
+			if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+				std::exit(2);
+			f.write(bytes);
+			return path;
+		};
+		const auto settle = []()
+		{
+			for (int i = 0; i < 10; ++i)
+			{
+				QThread::msleep(10);
+				QCoreApplication::processEvents();
+			}
+		};
+		COptionsMgr *mgr = GetOptionsMgr();
+		if (mgr == nullptr)
+			return 2;
+		lm::Theme::instance()->setMode(lm::ThemeMode::Light);
+		lm::importColorScheme(lm::ColorSchemes::path(QStringLiteral("Default")));
+		lm::setColorsAreDark(false);
+		mgr->SaveOption(OPT_DELETED_LINE_STYLE, 1);
+		lm::reloadColors();
+		const QColor hatch = lm::ghostHatchColor(lm::diffColors().diffDeleted);
+		// the x of the hatch's pixels along a row of an image
+		const auto hatchAt = [&hatch](const QImage &image, int y, int from = 0) {
+			QList<int> xs;
+			for (int x = from; x < image.width(); ++x)
+				if (image.pixelColor(x, y) == hatch)
+					xs.append(x);
+			return xs;
+		};
+		const QString longLine = QString(300, QLatin1Char('x'));
+		const QString left = write("l.txt", (longLine + QStringLiteral("\nold\nend\n")).toUtf8());
+		const QString right = write("r.txt", (longLine + QStringLiteral("\nnew\nadded\nend\n")).toUtf8());
+		printf("  the hatch: %s over %s\n", qPrintable(hatch.name()),
+			qPrintable(lm::diffColors().diffDeleted.name()));
+		check(hatch == lm::intermediateColor(lm::syntaxColor(COLORINDEX_NORMALTEXT),
+				lm::diffColors().diffDeleted, 0.1f) && hatch != lm::diffColors().diffDeleted,
+			"its color: a tenth of the way to the text's");
+		{
+			FileCompareView view;
+			QString error;
+			if (!view.compare({ left, right }, &error))
+				return 2;
+			view.resize(900, 400);
+			view.show();
+			settle();
+			DiffTextEdit *pane = view.paneForTest(0);
+			const QTextBlock ghost = pane->document()->findBlockByNumber(2);
+			const QTextBlock real = pane->document()->findBlockByNumber(1);
+			const QRect ghostRow = pane->cursorRect(QTextCursor(ghost));
+			const QRect realRow = pane->cursorRect(QTextCursor(real));
+			const int y = ghostRow.top() + ghostRow.height() / 2;
+			const QImage before = pane->viewport()->grab().toImage();
+			const QList<int> xs = hatchAt(before, y);
+			const int step = std::max(8, pane->fontMetrics().height() / 2);
+			printf("  ghost row at %d, %lld hatch pixels on it, the first at %d\n", y,
+				static_cast<long long>(xs.size()), xs.value(0, -1));
+			check(isGhostBlock(ghost) && pane->ghostLineStyle() == 1 && xs.size() >= 10
+					&& hatchAt(before, realRow.top() + realRow.height() / 2).isEmpty(),
+				"a ghost line hatched across the pane, a real line not");
+			bool spaced = xs.size() >= 2;
+			for (int i = 1; spaced && i < xs.size(); ++i)
+				spaced = xs.at(i) - xs.at(i - 1) >= 4;
+			check(spaced, "thin lines apart, not a fill");
+			check(hatchAt(before, y - 1).value(0, -1) == xs.value(0) + 1
+					|| hatchAt(before, y - 1).value(0, -1) == xs.value(0) + 1 - step,
+				"the lines lean as a slash: one row up, one pixel right");
+			pane->horizontalScrollBar()->setValue(3);
+			settle();
+			const QImage after = pane->viewport()->grab().toImage();
+			const QList<int> moved = hatchAt(after, y);
+			int follows = 0;
+			for (const int x : moved)
+				if (xs.contains(x + 3))
+					++follows;
+			printf("  scrolled by 3: %lld hatch pixels, %d of them 3 to the left\n",
+				static_cast<long long>(moved.size()), follows);
+			check(pane->horizontalScrollBar()->value() == 3 && moved != xs
+					&& follows * 10 >= static_cast<int>(moved.size()) * 8,
+				"scrolled sideways: the hatch moves with the text");
+		}
+		{
+			mgr->SaveOption(OPT_DELETED_LINE_STYLE, 0);
+			lm::reloadColors();
+			FileCompareView view;
+			QString error;
+			if (!view.compare({ left, right }, &error))
+				return 2;
+			view.resize(900, 400);
+			view.show();
+			settle();
+			DiffTextEdit *pane = view.paneForTest(0);
+			const QRect ghostRow = pane->cursorRect(QTextCursor(pane->document()->findBlockByNumber(2)));
+			const QImage image = pane->viewport()->grab().toImage();
+			check(pane->ghostLineStyle() == 0
+					&& hatchAt(image, ghostRow.top() + ghostRow.height() / 2).isEmpty(),
+				"Hatch deleted lines off: the ghost line plain");
+			mgr->SaveOption(OPT_DELETED_LINE_STYLE, 1);
+			lm::reloadColors();
+		}
+		{
+			// the table: its ghost rows, as upstream's table is its text view
+			const QString tableLeft = write("l.csv", "id,v\n1,a\n3,c\n");
+			const QString tableRight = write("r.csv", "id,v\n1,a\n2,b\n3,c\n");
+			TableCompareView table;
+			QString error;
+			if (!table.compare({ tableLeft, tableRight }, &error))
+				return 2;
+			table.resize(900, 400);
+			table.show();
+			settle();
+			QTableView *grid = table.tableForTest(0);
+			int ghostRow = -1;
+			// (a filler row's number is blank)
+			for (int row = 0; row < grid->model()->rowCount(); ++row)
+				if (grid->model()->headerData(row, Qt::Vertical, Qt::DisplayRole).toString().trimmed().isEmpty())
+					ghostRow = row;
+			const QImage image = grid->viewport()->grab().toImage();
+			const QRect ghostRect = grid->visualRect(grid->model()->index(ghostRow, 0));
+			const QRect realRect = grid->visualRect(grid->model()->index(0, 0));
+			const QList<int> xs = hatchAt(image, ghostRect.center().y());
+			printf("  table: ghost row %d, %lld hatch pixels\n", ghostRow, static_cast<long long>(xs.size()));
+			check(ghostRow >= 0 && xs.size() >= 10 && hatchAt(image, realRect.center().y()).isEmpty(),
+				"a table's ghost row hatched, a real row not");
+		}
+		printf("ghost hatch: %s\n", ok ? "ok" : "FAILED");
+		return ok ? 0 : 1;
+	}
+
+	if (parser.isSet(selftestAutoMergeOpt))
+	{
+		// WinMerge's Merge > Auto Merge and -al/-am/-ar (CMergeDoc::DoAutoMerge,
+		// CImgMergeFrame::DoAutoMerge) as WinMerge has them with its merge
+		// result pane turned off, and the cases of its NonInteractiveTest
+		QTemporaryDir dir;
+		if (!dir.isValid())
+			return 2;
+		bool ok = true;
+		const auto check = [&ok](bool condition, const char *what)
+		{
+			printf("%-66s %s\n", what, condition ? "ok" : "FAILED");
+			ok = ok && condition;
+		};
+		const auto write = [&dir](const char *name, const QByteArray &bytes)
+		{
+			const QString path = dir.filePath(QString::fromLatin1(name));
+			QFile f(path);
+			if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+				std::exit(2);
+			f.write(bytes);
+			return path;
+		};
+		const auto read = [](const QString &path)
+		{
+			QFile f(path);
+			return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray("(none)");
+		};
+		const auto translated = [](const char *text) {
+			return QCoreApplication::translate("AutoMerge", text);
+		};
+		QStringList shown;
+		lm::setMessageSinkForTest([&shown](const QString &text) { shown.append(text); });
+		// the different line endings ignored, when asked
+		lm::setQuestionSinkForTest([](const QString &, bool *) { return true; });
+		const auto lines = [](FileCompareView &view, int side) {
+			return view.realLinesForTest(side).join(QLatin1Char('|'));
+		};
+		const auto said = [&shown]() {
+			return QString(shown.join(QStringLiteral(" / "))).replace(QLatin1Char('\n'), QLatin1Char(' '));
+		};
+		using lm::automerge::completedText;
+
+		// the engine's table and DoMergeValue
+		{
+			check(lm::automerge::sourcesMatchEngineForTest(),
+				"the sources: DiffList::GetMergeableSrcIndex's");
+			using lm::automerge::Result;
+			using lm::automerge::mergeValue;
+			const auto is = [](std::pair<Result, char> got, Result result, char value) {
+				return got.first == result && got.second == value;
+			};
+			check(is(mergeValue('a', 'a', 'a', 1), Result::NoMergeNeeded, 'a')
+					&& is(mergeValue('a', 'b', 'c', 0), Result::Conflict, 'a')
+					&& is(mergeValue('a', 'b', 'a', 0), Result::Merged, 'b')
+					&& is(mergeValue('b', 'a', 'a', 0), Result::NoMergeNeeded, 'b')
+					&& is(mergeValue('a', 'a', 'b', 1), Result::Merged, 'b')
+					&& is(mergeValue('b', 'a', 'a', 1), Result::Merged, 'b')
+					&& is(mergeValue('a', 'b', 'a', 2), Result::Merged, 'b')
+					&& is(mergeValue('a', 'a', 'b', 2), Result::NoMergeNeeded, 'a'),
+				"DoMergeValue: none needed, a conflict, merged by the destination");
+			check(lm::automerge::paneRoles(1) == translated("Pane roles: Left=%1, Middle=%2, Right=%3")
+					.arg(translated("Theirs File"), translated("Base File"), translated("Mine File"))
+				&& lm::automerge::paneRoles(2) == translated("Pane roles: Left=%1, Middle=%2, Right=%3")
+					.arg(translated("Mine File"), translated("Theirs File"), translated("Base File")),
+				"the pane roles by the base (GetMergePaneMapping)");
+		}
+
+		// NonInteractiveTest's files: the left and the right changed apart
+		const QString middle = write("m.txt", "a\nb\nc\nd\ne\n");
+		const QString left = write("l.txt", "a2\nb\nc\nd\ne\n");
+		const QString right = write("r.txt", "a\nb\nc\nd\ne2\n");
+		const QString conflictLeft = write("cl.txt", "a2\nb\nc1\nd\ne\n");
+		const QString conflictRight = write("cr.txt", "a\nb\nc2\nd\ne2\n");
+		{
+			FileCompareView view;
+			QString error;
+			if (!view.compare({ left, middle, right }, &error))
+				return 2;
+			const bool offered = view.canAutoMerge();
+			shown.clear();
+			view.autoMerge(1);
+			printf("  %s\n", qPrintable(said()));
+			check(offered && lines(view, 1) == QStringLiteral("a2|b|c|d|e2")
+					&& view.modifiedSideIndexes() == QList<int>{ 1 }
+					&& shown == QStringList{ completedText(1, 2, 0) } && !view.canAutoMerge(),
+				"into the middle: both changes, the message, then greyed out");
+			view.undoActive();
+			check(lines(view, 1) == QStringLiteral("a|b|c|d|e") && view.modifiedSideIndexes().isEmpty()
+					&& view.canAutoMerge(),
+				"one undo: the middle as it was, Auto Merge again");
+			view.redoActive();
+			check(lines(view, 1) == QStringLiteral("a2|b|c|d|e2") && !view.canAutoMerge(),
+				"redo: merged again, still greyed out");
+			view.reload(&error);
+			check(lines(view, 1) == QStringLiteral("a|b|c|d|e") && view.canAutoMerge(),
+				"reloaded: Auto Merge again (LibreMerge)");
+		}
+		{
+			FileCompareView view;
+			QString error;
+			if (!view.compare({ conflictLeft, middle, conflictRight }, &error))
+				return 2;
+			shown.clear();
+			view.autoMerge(1);
+			check(lines(view, 1) == QStringLiteral("a2|b|c|d|e2")
+					&& shown == QStringList{ completedText(1, 2, 1) } && view.currentDiffForTest() == 1,
+				"a conflict stays, counted, and is the current difference");
+		}
+		{
+			FileCompareView view;
+			QString error;
+			if (!view.compare({ left, middle, right }, &error))
+				return 2;
+			shown.clear();
+			view.autoMerge(0);
+			const bool nothing = lines(view, 0) == QStringLiteral("a2|b|c|d|e")
+				&& view.modifiedSideIndexes().isEmpty() && shown == QStringList{ completedText(2, 0, 0) };
+			if (!view.compare({ write("ml.txt", "a\nb\n"), write("mm.txt", "a\nB\n"),
+					write("mr.txt", "a\nb\n") }, &error))
+				return 2;
+			shown.clear();
+			view.autoMerge(0);
+			// (the right pane the base, as GetMergePaneMapping pairs them)
+			check(nothing && lines(view, 0) == QStringLiteral("a|B")
+					&& shown == QStringList{ completedText(2, 1, 0) },
+				"into the left: only what the middle changed, the right its base");
+		}
+		{
+			// LibreMerge: a read-only destination takes nothing
+			FileCompareView view;
+			view.setReadOnlySides({ false, true, false });
+			QString error;
+			if (!view.compare({ conflictLeft, middle, conflictRight }, &error))
+				return 2;
+			shown.clear();
+			view.autoMerge(1);
+			view.setCursorViewLineForTest(1, 0);
+			check(lines(view, 1) == QStringLiteral("a|b|c|d|e") && view.modifiedSideIndexes().isEmpty()
+					&& shown == QStringList{ completedText(1, 0, 1) } && !view.canAutoMerge(),
+				"a read-only destination: nothing merged, the conflicts told");
+		}
+		{
+			// the encoding and the line endings: the left's BOM and CRLF
+			// into the middle, saved with it
+			const QString encodedLeft = write("el.txt", "\xEF\xBB\xBFx2\r\ny\r\n");
+			const QString encodedMiddle = write("em.txt", "x\ny\n");
+			const QString encodedRight = write("er.txt", "x\ny\n");
+			FileCompareView view;
+			QString error;
+			if (!view.compare({ encodedLeft, encodedMiddle, encodedRight }, &error))
+				return 2;
+			shown.clear();
+			view.autoMerge(1);
+			printf("  %s\n", qPrintable(said()));
+			const bool saved = view.saveSideAt(1, &error);
+			printf("  saved: %s\n", read(encodedMiddle).toHex().constData());
+			check(shown == QStringList({ translated("Codepage change merged."),
+						translated("EOL change merged."), completedText(1, 1, 0) })
+					&& saved && read(encodedMiddle) == QByteArray("\xEF\xBB\xBFx2\r\ny\r\n"),
+				"the encoding and the line endings merged, saved with the file");
+			FileCompareView endings;
+			if (!endings.compare({ write("e1.txt", "x\n"), write("e2.txt", "x\r\n"),
+					write("e3.txt", "x\r") }, &error))
+				return 2;
+			shown.clear();
+			endings.autoMerge(1);
+			check(shown == QStringList({ translated("EOL changes are conflicting."),
+					completedText(1, 0, 0) }) && endings.modifiedSideIndexes().isEmpty(),
+				"three line ending styles: conflicting, nothing modified");
+		}
+		// the toolbar: the button after Copy All to Left, in 3-way only (3),
+		// hidden with its separator otherwise (2)
+		const auto button = [](QWidget *view) {
+			QToolBar *bar = view->findChild<QToolBar *>();
+			const QList<QAction *> actions = bar != nullptr ? bar->actions() : QList<QAction *>();
+			for (int i = 1; i < actions.size(); ++i)
+				if (actions.at(i)->data().isValid()
+					&& actions.at(i)->data().toInt() == static_cast<int>(lm::Icon::AutoMerge))
+					return actions.at(i - 1)->isSeparator() && actions.at(i - 1)->isVisible()
+							&& actions.at(i)->isVisible() && i >= 2
+							&& actions.at(i - 2)->data().toInt() == static_cast<int>(lm::Icon::CopyAllLeft)
+						? 3 : actions.at(i)->isVisible() || actions.at(i - 1)->isVisible() ? 1 : 2;
+			return 0;
+		};
+		{
+			FileCompareView three;
+			FileCompareView two;
+			QString error;
+			if (!three.compare({ left, middle, right }, &error) || !two.compare({ left, right }, &error))
+				return 2;
+			check(button(&three) == 3 && button(&two) == 2 && !two.canAutoMerge(),
+				"the toolbar: after Copy All to Left in 3-way, hidden in 2-way");
+		}
+		{
+			// Merge > Auto Merge: into the active pane
+			MainWindow window;
+			window.openFileComparison({ left, middle, right });
+			QCoreApplication::processEvents();
+			auto *view = window.findChild<FileCompareView *>();
+			QAction *action = window.findChild<QAction *>(QStringLiteral("mergeAutoMerge"));
+			if (view == nullptr || action == nullptr)
+				return 2;
+			view->setCursorViewLineForTest(1, 0);
+			shown.clear();
+			action->trigger();
+			check(action->shortcut() == QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_M)
+					&& lines(*view, 1) == QStringLiteral("a2|b|c|d|e2"),
+				"Merge > Auto Merge (Ctrl+Alt+M): into the active pane");
+			view->undoActive();
+		}
+
+		// tables
+		const QString tableMiddle = write("m.csv", "id,v\n1,a\n2,b\n3,c\n");
+		const QString tableLeft = write("l.csv", "id,v\n1,A\n2,b\n3,c\n");
+		const QString tableRight = write("r.csv", "id,v\n1,a\n2,b\n3,C\n");
+		{
+			TableCompareView table;
+			QString error;
+			if (!table.compare({ tableLeft, tableMiddle, tableRight }, &error))
+				return 2;
+			const bool offered = table.canAutoMerge();
+			shown.clear();
+			table.autoMerge(1);
+			printf("  table: %s\n", qPrintable(said()));
+			check(button(&table) == 3, "a table: the toolbar button after Copy All to Left");
+			check(offered && table.rawLinesForTest(1).join(QLatin1Char('|')) == QStringLiteral("id,v|1,A|2,b|3,C")
+					&& shown == QStringList{ completedText(1, 2, 0) } && !table.canAutoMerge(),
+				"a table: into the middle, the message");
+			table.undo();
+			check(table.rawLinesForTest(1).join(QLatin1Char('|')) == QStringLiteral("id,v|1,a|2,b|3,c")
+					&& table.canAutoMerge(),
+				"a table: one undo, Auto Merge again");
+		}
+
+		// images: a red box on the left, a green one on the right
+		QImage white(64, 48, QImage::Format_RGB32);
+		white.fill(Qt::white);
+		QImage red = white;
+		QImage green = white;
+		{
+			QPainter painter(&red);
+			painter.fillRect(QRect(4, 4, 12, 12), Qt::red);
+		}
+		{
+			QPainter painter(&green);
+			painter.fillRect(QRect(40, 28, 12, 12), Qt::green);
+		}
+		const QString imageLeft = dir.filePath(QStringLiteral("l.png"));
+		const QString imageMiddle = dir.filePath(QStringLiteral("m.png"));
+		const QString imageRight = dir.filePath(QStringLiteral("r.png"));
+		red.save(imageLeft);
+		white.save(imageMiddle);
+		green.save(imageRight);
+		{
+			ImageCompareView image;
+			QString error;
+			if (!image.compare({ imageLeft, imageMiddle, imageRight }, &error))
+				return 2;
+			const bool offered = image.canAutoMerge();
+			shown.clear();
+			image.autoMerge(1);
+			printf("  image: %s\n", qPrintable(said()));
+			check(button(&image) == 3, "images: the toolbar button after Copy All to Left");
+			check(offered && image.modifiedPaneIndexes() == QList<int>{ 1 }
+					&& shown == QStringList{ completedText(1, 2, 0) } && !image.canAutoMerge(),
+				"images: both boxes into the middle, the message");
+			image.undo();
+			check(image.modifiedPaneIndexes().isEmpty() && image.canAutoMerge(),
+				"images: one undo, Auto Merge again");
+			ImageCompareView two;
+			if (!two.compare({ imageLeft, imageMiddle }, &error))
+				return 2;
+			shown.clear();
+			two.autoMerge(1);
+			check(shown.isEmpty() && two.modifiedPaneIndexes().isEmpty() && !two.canAutoMerge()
+					&& button(&two) == 2,
+				"two images: nothing (LibreMerge)");
+		}
+
+		// unattended runs of LibreMerge itself
+		const auto run = [](const QStringList &arguments, QByteArray *output = nullptr) {
+			QProcess process;
+			process.start(QCoreApplication::applicationFilePath(), arguments);
+			if (!process.waitForFinished(60000))
+			{
+				process.kill();
+				process.waitForFinished();
+				return -100;
+			}
+			if (output != nullptr)
+				*output = process.readAllStandardError();
+			return process.exitStatus() == QProcess::NormalExit ? process.exitCode() : -101;
+		};
+		const QStringList unattended = { QStringLiteral("-noninteractive"),
+			QStringLiteral("-enableexitcode"), QStringLiteral("-noprefs"), QStringLiteral("-u") };
+		const QString out = dir.filePath(QStringLiteral("out.txt"));
+		const auto runTo = [&](const QStringList &arguments, QByteArray *output = nullptr) {
+			QFile::remove(out);
+			return run(unattended + arguments, output);
+		};
+		{
+			QByteArray stderrText;
+			const int code = runTo({ QStringLiteral("-am"), QStringLiteral("-o"), out, left, middle, right },
+				&stderrText);
+			printf("  -am: exit %d, %s\n", code, read(out).toHex().constData());
+			check(code == 1 && read(out) == QByteArray("a2\nb\nc\nd\ne2\n")
+					&& stderrText.contains(completedText(1, 2, 0).toUtf8())
+					&& !stderrText.contains(": Cancel"),
+				"-am -o: the merged middle written, the message on the terminal");
+			runTo({ QStringLiteral("-am"), QStringLiteral("-o"), out, conflictLeft, middle, conflictRight });
+			check(read(out) == QByteArray("a2\nb\nc\nd\ne2\n"), "-am -o with a conflict: the middle's own text there");
+			runTo({ QStringLiteral("-al"), QStringLiteral("-fr"), QStringLiteral("-o"), out,
+				dir.filePath(QStringLiteral("ml.txt")), dir.filePath(QStringLiteral("mm.txt")),
+				dir.filePath(QStringLiteral("mr.txt")) });
+			const bool cancelled = !QFile::exists(out);
+			runTo({ QStringLiteral("-al"), QStringLiteral("-ar"), QStringLiteral("-o"), out,
+				dir.filePath(QStringLiteral("ml.txt")), dir.filePath(QStringLiteral("mm.txt")),
+				dir.filePath(QStringLiteral("mr.txt")) });
+			check(cancelled && read(out) == QByteArray("a\nB\n"),
+				"the last pane asked decides: -fr after -al none, -al -ar the right");
+			runTo({ QStringLiteral("-am"), QStringLiteral("-o"), out, left, right }, &stderrText);
+			check(!QFile::exists(out) && !stderrText.contains("not supported"),
+				"two files: nothing merged, nothing told");
+			runTo({ QStringLiteral("-wm"), QStringLiteral("-am"), QStringLiteral("-o"), out, left, middle, right },
+				&stderrText);
+			check(!QFile::exists(out) && stderrText.contains(completedText(1, 0, 0).toUtf8()),
+				"-wm -am: a read-only middle takes nothing");
+			const QString outCsv = dir.filePath(QStringLiteral("out.csv"));
+			run(unattended + QStringList{ QStringLiteral("-t"), QStringLiteral("table"), QStringLiteral("-am"),
+				QStringLiteral("-o"), outCsv, tableLeft, tableMiddle, tableRight });
+			check(read(outCsv) == QByteArray("id,v\n1,A\n2,b\n3,C\n"), "a table: -am -o writes the merged rows");
+			const QString outPng = dir.filePath(QStringLiteral("out.png"));
+			run(unattended + QStringList{ QStringLiteral("-am"), QStringLiteral("-o"), outPng,
+				imageLeft, imageMiddle, imageRight });
+			QImage merged(outPng);
+			check(!merged.isNull() && merged.pixelColor(8, 8) == QColor(Qt::red)
+					&& merged.pixelColor(44, 32) == QColor(Qt::green),
+				"images: -am -o writes the merged image");
+			const QString report = dir.filePath(QStringLiteral("report.html"));
+			run(unattended + QStringList{ QStringLiteral("-or"), report, left, middle, right });
+			const int before = read(report).count("e2");
+			run(unattended + QStringList{ QStringLiteral("-am"), QStringLiteral("-or"), report, left, middle, right });
+			const int after = read(report).count("e2");
+			printf("  report: e2 %d times, then %d\n", before, after);
+			check(before > 0 && after > before, "-or after -am: the report shows the merged middle");
+		}
+
+		lm::setMessageSinkForTest({});
+		lm::setQuestionSinkForTest({});
+		printf("auto merge: %s\n", ok ? "ok" : "FAILED");
+		return ok ? 0 : 1;
 	}
 
 	if (parser.isSet(selftestMerge3Opt))

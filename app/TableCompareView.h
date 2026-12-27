@@ -149,6 +149,14 @@ public:
 	    first, as upstream's table view (its text view) asks. */
 	void copyAllToRight();
 	void copyAllToLeft();
+	/** Merge > Auto Merge enabled (OnUpdateAutoMerge): three sides,
+	    nothing modified, not merged yet. */
+	bool canAutoMerge() const;
+	/** OnAutoMerge: into the active side. */
+	void autoMergeActive();
+	/** CMergeDoc::DoAutoMerge, as the text window's: into side dst, the
+	    base being 2 - dst. */
+	void autoMerge(int dst);
 	void undo();
 	void redo();
 	void swapSides();
@@ -185,6 +193,9 @@ public:
 	/** Where a side is saved in place of its file (the command line's
 	    -o); the side goes on with that file once saved. */
 	void setSaveAsPath(const QString &path) { m_saveAsPath = path; }
+	QString saveAsPath() const { return m_saveAsPath; }
+	/** The sides modified, in side order. */
+	QList<int> modifiedSideIndexes() const;
 	/** Whether a side's file ends its rows in more than one way, and
 	    whether this comparison treats line endings as the same (for
 	    tests). */
@@ -204,6 +215,12 @@ public:
 	/** CMergeDoc::OnViewDisplayFilterBarApply: the bar's field becomes the
 	    filter and the files are compared again. */
 	void applyDisplayFilter();
+	/** CMergeDoc::SetDisplayLineFilter: the command line's display filter
+	    (-displayfilter, -fd), set before the comparison hides the rows. */
+	void setDisplayLineFilter(const QString &filter);
+	/** CMergeDoc::SyncDisplayLineFilterUI: the bar shown with that filter
+	    in its field, applied when it reads; the bar's list keeps it out. */
+	void syncDisplayLineFilterUI();
 	QString displayFilter() const;
 	/** The header's context menu (upstream's IDR_POPUP_MERGEVIEWHEADER)
 	    for a column of one side, -1 for a click past the last one. */
@@ -224,6 +241,19 @@ public:
 	/** CMergeDoc::ResetIgnoredColumnsInComparison: those expressions go
 	    from the prediffer, and the files compare again. */
 	void resetIgnoredColumnsInComparison();
+	/** CMergeDoc::ExcludeColumnFromAlignment (#3777): the same expression
+	    in the aligner, which pairs the rows by the other columns and leaves
+	    the column's differences shown. */
+	void excludeColumnFromAlignment(int column, const QString &panePrefix, bool add);
+	/** CMergeDoc::ResetExcludedColumnsFromAlignment. */
+	void resetExcludedColumnsFromAlignment();
+	/** CMergeDoc::GetPrediffer and GetAligner: the pipelines a patch of
+	    the comparison keeps (#3839). */
+	QString prediffPipeline() const { return m_prediffPipeline; }
+	QString alignPipeline() const { return m_alignPipeline; }
+	/** CMergeDoc::GetCurrentTableProperties: a side's layout, as the
+	    engine reads it. */
+	::TableProps currentTableProperties(int side) const;
 	/** The comparison's prediffer pipeline (for tests). */
 	QString prediffPipelineForTest() const { return m_prediffPipeline; }
 	DisplayFilterBar *displayFilterBarForTest() const { return m_filterBar; }
@@ -330,9 +360,6 @@ private:
 	/** A block's cells that differ, by row and column; a row some side
 	    lacks counts as one at its first column. */
 	QList<QPair<int, int>> diffCells(int blockIndex) const;
-	/** Computelinediff: the cell to select from the side's current one. */
-	bool computeLineDiff(int side, bool reversed);
-	void selectCurrentCell();
 	/** A side's rows view rows first..last take the source's. */
 	void replaceRows(int blockIndex, int first, int last, int sourceSide, int targetSide);
 	QString cellText(int side, int viewRow, int column) const;
@@ -344,6 +371,7 @@ private:
 	void computeCellDiffs();
 	void updateStatus();
 	void gotoDiff(int blockIndex);
+	void setCurrentDiff(int blockIndex);
 	void scrollDiffIntoView(int blockIndex);
 	void selectDiffAtModelRow(int modelRow);
 	int nextActive(int from, int direction) const;
@@ -388,6 +416,9 @@ private:
 	// the document's prediffer (CMergeDoc's), where the columns "Ignore
 	// This Column" leaves out are
 	QString m_prediffPipeline;
+	// and its aligner (#3777), where "Exclude This Column from Alignment"
+	// leaves them out of the rows' pairing
+	QString m_alignPipeline;
 	std::vector<Block> m_blocks;
 	// view row -> real row per side (-1 = ghost)
 	QList<int> m_viewToReal[3];
@@ -407,6 +438,16 @@ private:
 	QAction *m_actHeader = nullptr;
 	QAction *m_actUndo = nullptr;
 	QAction *m_actRedo = nullptr;
+	QAction *m_actAutoMerge = nullptr;
+	QAction *m_autoMergeSeparator = nullptr;
+	/** CMergeDoc::m_bAutoMerged: merged once, until nothing is left to
+	    undo or the tables load again. */
+	bool m_autoMerged = false;
+	void updateAutoMergeAction();
+	/** ListCopy's rows: a block's rows of the target side replaced with
+	    the source's, their line endings along (the cells are the
+	    caller's to split again). */
+	void spliceRows(const Block &block, int sourceSide, int targetSide);
 	QList<UndoEntry> m_undoStack;
 	QList<UndoEntry> m_redoStack;
 	int m_saveSerial[3] = { 0, 0, 0 };
@@ -420,8 +461,15 @@ private:
 		int viewRow = -1;
 		int column = -1;
 		int index = -1; // among the block's cells that differ
+		int diff = -1; // its block
+		int count = 0; // the block's cells that differ
 	};
 	CurrentCell m_curCell;
+	/** Computelinediff: the cell to select from the side's current one,
+	    diff -1 when there is none; m_curCell is the caller's to set. */
+	CurrentCell computeLineDiff(int side, bool reversed) const;
+	/** HighlightDiffRect: the cell in every grid. */
+	void selectCell(const CurrentCell &cell);
 	bool m_syncing = false;
 	bool m_wrapLines = false;
 	bool m_fitPending = false;

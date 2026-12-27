@@ -116,6 +116,8 @@ CommandLine CommandLine::parse(const QStringList &arguments)
 			cmd.escShutdown = true;
 		else if (param == QStringLiteral("f"))
 			cmd.fileFilter = value();
+		else if (param == QStringLiteral("displayfilter") || param == QStringLiteral("fd"))
+			cmd.displayFilter = value();
 		else if (param == QStringLiteral("t"))
 		{
 			const QString type = value().toLower();
@@ -200,6 +202,12 @@ CommandLine CommandLine::parse(const QStringList &arguments)
 			cmd.middleFlags |= SetFocus;
 		else if (param == QStringLiteral("fr"))
 			cmd.rightFlags |= SetFocus;
+		else if (param == QStringLiteral("al"))
+			cmd.leftFlags |= AutoMerge;
+		else if (param == QStringLiteral("am"))
+			cmd.middleFlags |= AutoMerge;
+		else if (param == QStringLiteral("ar"))
+			cmd.rightFlags |= AutoMerge;
 		else if (param == QStringLiteral("l"))
 		{
 			cmd.lineIndex = value().toInt();
@@ -310,7 +318,8 @@ CommandLine CommandLine::parse(const QStringList &arguments)
 			const QString path = value();
 			cmd.reportFile = path.isEmpty() ? QString() : QFileInfo(path).absoluteFilePath();
 		}
-		else if (param == QStringLiteral("unpacker") || param == QStringLiteral("prediffer"))
+		else if (param == QStringLiteral("unpacker") || param == QStringLiteral("prediffer")
+			|| param == QStringLiteral("aligner"))
 		{
 			value();
 			unsupported(param);
@@ -322,8 +331,7 @@ CommandLine CommandLine::parse(const QStringList &arguments)
 		}
 		else if (param == QStringLiteral("r-"))
 			cmd.recursive = false;
-		else if (param == QStringLiteral("clipboard-compare") || param == QStringLiteral("al")
-			|| param == QStringLiteral("am") || param == QStringLiteral("ar"))
+		else if (param == QStringLiteral("clipboard-compare"))
 			unsupported(param);
 		else
 			cmd.errors.append(QStringLiteral("Unknown option '-%1'").arg(param));
@@ -356,6 +364,8 @@ QString CommandLine::usage()
 		"                  the description of the left, middle and right side\n"
 		"  -wl, -wm, -wr   open the left, middle or right side read-only\n"
 		"  -fl, -fm, -fr   put the focus on the left, middle or right pane\n"
+		"  -al, -am, -ar   merge automatically into the left, middle or right pane\n"
+		"                  (3 files)\n"
 		"  -u, -ul, -um, -ur\n"
 		"                  leave the paths out of the recent comparisons\n"
 		"  -e              Esc closes LibreMerge when one window is open\n"
@@ -368,6 +378,9 @@ QString CommandLine::usage()
 		"                  sizedate, size or existence\n"
 		"  -f filter       the file filter (\"*.h;*.cpp\", a filter's name or\n"
 		"                  an expression)\n"
+		"  -displayfilter filter, -fd filter\n"
+		"                  the display filter: a mask or expression for folders,\n"
+		"                  a text or line expression for files and tables\n"
 		"  -l line, -c character\n"
 		"                  go to that line and character when the files open\n"
 		"  -fileext ext    color the text as files of that extension\n"

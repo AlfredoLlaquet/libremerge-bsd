@@ -90,6 +90,24 @@ check_installation() (
   status=0
   "$app" -noninteractive -enableexitcode -noprefs "$work/left/example.txt" "$work/right/example.txt" || status=$?
   test "$status" -eq 1
+  # Merge two independent edits into a separate file. A conflict in the middle
+  # must keep the original line in the result. None of the inputs may change.
+  (
+    cd "$work"
+    printf 'first\nsecond\nthird\nfourth\nfifth\n' > 'common ancestor.txt'
+    printf 'new first\nsecond\nleft third\nfourth\nfifth\n' > 'left edit.txt'
+    printf 'first\nsecond\nright third\nfourth\nnew fifth\n' > 'right edit.txt'
+    for input in 'left edit.txt' 'common ancestor.txt' 'right edit.txt'; do
+      cp "$input" "$input.original"
+    done
+    "$app" -noninteractive -noprefs -u -am -o 'automatic merge.txt' \
+        'left edit.txt' 'common ancestor.txt' 'right edit.txt'
+    printf 'new first\nsecond\nthird\nfourth\nnew fifth\n' | cmp - 'automatic merge.txt'
+    for input in 'left edit.txt' 'common ancestor.txt' 'right edit.txt'; do
+      cmp "$input.original" "$input"
+    done
+    echo "Auto Merge combined both edits, kept the original line at the conflict and left all three inputs unchanged."
+  )
   "$app" --selftest-save "$work/left/example.txt" "$work/right/example.txt"
   printf 'first\nleft\nlast\n' | cmp - "$work/left/example.txt"
   cmp "$work/left/example.txt" "$work/right/example.txt"

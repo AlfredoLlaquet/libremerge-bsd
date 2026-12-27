@@ -4,7 +4,7 @@ Created and directed by **Alfredo Llaquet-Alsina**. Implemented by **ChatGPT**.
 
 LibreMerge shows two or three files or folders side by side. You can review each difference, copy changes between files, and save a report or patch. This repository provides independently maintained FreeBSD and OpenBSD versions of [LibreMerge](https://github.com/iagodpassos/libremerge).
 
-[LibreMerge 1.9.0 for FreeBSD and OpenBSD](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/tag/v1.9.0-bsd.2) adds file and folder reports, patch generation, and a Simplified Chinese interface. FreeBSD package revision 2 fixes a startup failure on systems with Qt 6.11. The OpenBSD downloads are unchanged.
+The downloads below are for [LibreMerge 1.9.0 for FreeBSD and OpenBSD](https://github.com/AlfredoLlaquet/libremerge-bsd/releases/tag/v1.9.0-bsd.2). The source code in this checkout includes LibreMerge 1.10.0. The installation results below apply to the published packages.
 
 ## Contents
 
@@ -297,7 +297,7 @@ Alfredo Llaquet-Alsina is a BSD enthusiast and a writer. His literary work is fr
 
 ## Nerd Section
 
-LibreMerge combines a Qt 6 interface with WinMerge’s comparison engine. This checkout integrates [LibreMerge 1.9.0](https://github.com/iagodpassos/libremerge/tree/a5b24b1f92360e9635d488c91b54c0ea1d7e97bf). The application embeds its own translations, including Simplified Chinese. The Qt translations package supplies the text for standard controls such as the Cancel button. LibreMerge now honors English when it comes before other supported languages in your system preferences.
+LibreMerge combines a Qt 6 interface with WinMerge’s comparison engine. This checkout integrates [LibreMerge 1.10.0](https://github.com/iagodpassos/libremerge/tree/6847f0f91e7b6d344fa206955785ae50fdbdbf25). The application embeds its own translations, including Simplified Chinese. The Qt translations package supplies the text for standard controls such as the Cancel button. LibreMerge now honors English when it comes before other supported languages in your system preferences.
 
 On FreeBSD and OpenBSD, LibreMerge writes the menu definitions for your file manager and application launcher under `$XDG_DATA_HOME`, which defaults to `~/.local/share`. Since version 1.8.0 the packages have supplied a launcher and left the file manager menus to LibreMerge. When you update a source installation under `/usr/local`, CMake removes `/usr/local/share/kio/servicemenus/libremerge.desktop` only if the file matches the original 1.7.0 copy. If you edited that file, you may see both the old and new commands.
 
@@ -437,11 +437,13 @@ the last release that runs on them.
 - **Homebrew**: `brew install --cask iagodpassos/tap/libremerge`. Recent
   Homebrew asks you to trust third-party taps first:
   `brew trust iagodpassos/tap`.
-- **Download**: the `LibreMerge-<version>.dmg` of the
-  [latest release](https://github.com/iagodpassos/libremerge/releases/latest);
-  open it and drag LibreMerge to Applications. It is signed with a
-  Developer ID and notarized by Apple, so it opens like any app downloaded
-  from the internet.
+- **Download** the disk image for your Mac from the
+  [latest release](https://github.com/iagodpassos/libremerge/releases/latest).
+  Choose `LibreMerge-<version>-arm64.dmg` for Apple silicon or
+  `LibreMerge-<version>-x86_64.dmg` for Intel. The universal
+  `LibreMerge-<version>.dmg`, when offered, works on both.
+  Open the image and drag LibreMerge to Applications. The release builds
+  are signed with a Developer ID and notarized by Apple.
 
 LibreMerge adds itself to the Finder's context menu, as WinMerge does to
 Explorer's, and *Options > Shell Integration* picks the simple menu or the
@@ -500,6 +502,11 @@ The first configure downloads the sources of the Tree-sitter grammars
 WinMerge uses, about 12 MB (`-DLM_TREE_SITTER_GRAMMARS=OFF` builds without
 them).
 
+On macOS, run `packaging/build_deps.sh` to prepare the universal toolchain.
+Then `packaging/make_dmg.sh` builds once and packages separate Apple silicon
+and Intel images. Use `--universal` for a single image that runs on both, or
+`--native` for just the current architecture with the Homebrew toolchain.
+
 ## Use with git
 
 Conflicts open in the familiar three panes, with the merged result in the
@@ -545,8 +552,10 @@ libremerge -noninteractive -enableexitcode -noprefs old/ new/ && echo same
 
 The descriptions (`-dl`, `-dm`, `-dr`), read-only sides (`-wl`, `-wm`,
 `-wr`), the focus (`-fl`, `-fm`, `-fr`), `-e`, `-x` and `-xq`, `-u`, the
-window type (`-t`), the compare method (`-m`), the subfolders (`-r`, `-r-`),
-the file filter (`-f`), the line and character to go to (`-l`, `-c`),
+auto-merge of three files (`-al`, `-am`, `-ar`), the window type (`-t`), the
+compare method (`-m`), the subfolders (`-r`, `-r-`),
+the file filter (`-f`), the display filter (`-displayfilter`, `-fd`), the
+line and character to go to (`-l`, `-c`),
 `-fileext`, the codepage (`-cp`), the table switches, the compare options
 (`-ignorews` and the like, and any option of the Options by WinMerge's name
 with `-cfg`), the output file (`-o`), the comparison's report (`-or`: of
@@ -563,7 +572,12 @@ a window where Qt's offscreen platform is there, and `-enableexitcode` makes
 the exit code 0 for identical files or folders, 1 for different ones and 2
 on an error.
 
-Not yet: auto-merge (`-al`, `-am`, `-ar`) and plugins; LibreMerge says so on the terminal when it meets them. Windows' own
+`-al`, `-am` and `-ar` merge into their pane what only one of the other two
+changed, as *Merge > Auto Merge* does, and leave the conflicts for you;
+with `-noninteractive -o merged.txt` the merged pane is written there.
+
+Not yet: plugins (`-unpacker`, `-prediffer`, `-aligner`) and
+`-clipboard-compare`; LibreMerge says so on the terminal when it meets them. Windows' own
 switches for a single instance (`-s`, `-sw`, `-g`) are taken and have no
 effect: each run is a separate LibreMerge, which a caller waits for anyway.
 </details>
@@ -591,7 +605,9 @@ stay on your computer. See the [privacy policy](PRIVACY.md).
 
 The comparisons come from WinMerge's own engine, checked against its test
 suite, and the windows, menus, options and shortcuts follow WinMerge's.
-Missing for now: auto-merge and plugins.
+*Merge > Auto Merge* works as WinMerge's does with its merge result pane
+turned off: the pane you are in takes the changes. Missing for now: plugins
+and the merge result pane.
 </details>
 
 <details>

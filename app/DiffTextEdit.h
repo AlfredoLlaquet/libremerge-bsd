@@ -121,10 +121,19 @@ public:
 	/** WinMerge's View Whitespace (CCrystalTextView::SetViewTabs): a
 	    tab's and a space's glyph over them, as the text is painted. */
 	void setViewWhitespace(bool on);
+	/** CCrystalTextView::SetGhostLineStyle: 1 hatches the ghost lines
+	    (Colors > Differences' "Hatch deleted lines"), 0 leaves them plain,
+	    as the pane starts. */
+	void setGhostLineStyle(int style);
+	int ghostLineStyle() const { return m_ghostLineStyle; }
 	/** View EOL (SetViewEols): the glyph a line's ending shows as, from
 	    this function, none where it gives an empty text; without a
 	    function, none at all. */
 	void setEolGlyphs(std::function<QString(const QTextBlock &block)> glyphOf);
+	/** Each line's own line break (GetTextBufferEol), which a marker's
+	    expression over several lines is matched across; LF when none
+	    is given. */
+	void setLineEols(std::function<QString(const QTextBlock &block)> eolOf);
 
 	/** Hide the view lines whose entry is true and show the others; an
 	    empty list shows every line. */
@@ -210,6 +219,7 @@ protected:
 	void paintEvent(QPaintEvent *event) override;
 	void scrollContentsBy(int dx, int dy) override;
 	void paintWhitespace(QPaintEvent *event);
+	void paintGhostHatch(QPaintEvent *event);
 	void mouseDoubleClickEvent(QMouseEvent *event) override;
 	void mouseReleaseEvent(QMouseEvent *event) override;
 	void resizeEvent(QResizeEvent *event) override;
@@ -302,7 +312,9 @@ private:
 	int m_lastCursorPosition = 0;
 	std::function<void(QMenu *)> m_contextMenuHook;
 	bool m_viewWhitespace = false;
+	int m_ghostLineStyle = 0;
 	std::function<QString(const QTextBlock &)> m_eolGlyphOf;
+	std::function<QString(const QTextBlock &)> m_lineEolOf;
 	QHash<int, QColor> m_lineColors;
 	QList<int> m_lineNumbers;
 	QList<InsertionMarker> m_markers;
@@ -310,6 +322,10 @@ private:
 	QList<QTextEdit::ExtraSelection> m_markerSelections;
 	int m_markerFirst = -1; // the first line the marker was worked out for
 	bool m_markerRefreshPending = false;
+	// the selection as last seen, from its start to its end (upstream's
+	// GetSelection): a new one takes the double click's highlight away
+	QPair<int, int> m_lastSelection{ 0, 0 };
+	void noteSelection();
 	std::function<void(int)> m_doubleClickHook;
 	std::function<void()> m_mouseReleaseHook;
 	std::function<void(const QString &)> m_fileDropHook;

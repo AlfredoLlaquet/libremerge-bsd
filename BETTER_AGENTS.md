@@ -54,7 +54,7 @@ The commented original must match the upstream revision currently used by this f
 
 ### Release in progress for 1.10.0
 
-The candidate for `v1.10.0-bsd.1` combines the BSD changes at `e397364` with upstream `6847f0f`. The source review is complete. Native builds, tests, installation and upgrade checks are pending. Start both release workflows on this merge and record their links here. Investigate any failures before publishing. Check the three packages, two source archives and both checksum files against the tested commit, then publish the immutable release. Update both installation guides and fast-forward the default branch after publication.
+The candidate for `v1.10.0-bsd.1` combines the BSD changes at `e397364` with upstream `6847f0f`. The source review is complete. Both native builds started at [23085f0](https://github.com/AlfredoLlaquet/libremerge-bsd/commit/23085f0682accd787c906b745c3705fb19b01d9c). Check the [FreeBSD run 52120342177](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/52120342177) and [OpenBSD run 52120340539](https://github.com/AlfredoLlaquet/libremerge-bsd/actions/runs/52120340539) for the installation and upgrade results. Use the tested merge for the tag, even if a later commit updates this record. Investigate any failures before publishing. Check the three packages, two source archives and both checksum files against the tested commit, then publish the immutable release. Update both installation guides and fast-forward the default branch after publication.
 
 ### Release procedure
 
